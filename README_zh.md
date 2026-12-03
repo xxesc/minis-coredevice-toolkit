@@ -60,3 +60,17 @@ cdtk-doctor          # 中文输出加 --zh
 
 六步：运行时、Python 模块、配对文件与权限、回环端口、Pair-Verify 握手，最后**真建一次隧道**。
 只有第 6 步通过才说明通道可用——Pair-Verify 只验 host 签名。默认打码设备标识符，`--show-udid` 才显示完整值。
+
+## 不可逆操作要先确认
+
+有几条子命令在设备上是撤不回来的，默认**拒绝执行**（退出码 9，什么都没做），必须在命令行上显式写
+`CDTK_CONFIRM=yes`——也就等于人点了头：
+
+```bash
+cdtk-install uninstall -y com.example.app          # 被拦截，exit 9
+CDTK_CONFIRM=yes cdtk-install uninstall -y com.example.app
+```
+
+拦截范围：`cdtk-install uninstall`、`cdtk-fs app rm` / `media rm`、`cdtk-proc signal kill|term`、
+`cdtk-springboard apply`。其余（`list`、`info`、`install`、`ls`、`pull`、`push`、`tap` …）不受影响。
+闸门实现在 `src/cdtk_guard.py`；在 Minis 里运行时，agent 会先弹一张确认卡，用户同意后才带上这个变量。

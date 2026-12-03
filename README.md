@@ -64,3 +64,18 @@ cdtk-doctor          # --zh for Chinese output
 It runs six checks: runtimes, Python modules, the pairing file and its permissions, the loopback port, the Pair-Verify
 handshake, and finally a real `createListener` tunnel. Only the sixth proves the tunnel works — Pair-Verify alone just
 validates the host signature. The device identifier is masked by default; `--show-udid` prints it in full.
+
+## Irreversible actions are gated
+
+Some subcommands cannot be undone from this side of the cable. They refuse to run unless `CDTK_CONFIRM=yes`
+is set on the command line, i.e. after a human said yes:
+
+```bash
+cdtk-install uninstall -y com.example.app          # exit 9, nothing happens
+CDTK_CONFIRM=yes cdtk-install uninstall -y com.example.app
+```
+
+Gated: `cdtk-install uninstall`, `cdtk-fs app rm` / `media rm`, `cdtk-proc signal kill|term`,
+`cdtk-springboard apply`. Everything else (`list`, `info`, `install`, `ls`, `pull`, `push`, `tap`, ...) is untouched.
+The gate lives in `src/cdtk_guard.py`; the agent host (Minis) asks the user with a confirmation card before it
+sets the variable.

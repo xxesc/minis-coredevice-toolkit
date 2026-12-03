@@ -149,5 +149,15 @@ def main():
         return 1
 
 
+# --- cdtk-guard: irreversible operations must be confirmed ---
+try:
+    from cdtk_guard import enforce as _guard_enforce
+except ImportError:
+    import os as _os, sys as _sys
+    _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
+    from cdtk_guard import enforce as _guard_enforce
+_guard_enforce("cdtk-proc", sys.argv[1:])
+# --- end cdtk-guard ---
+
 if __name__ == "__main__":
     sys.exit(main())

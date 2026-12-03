@@ -92,6 +92,8 @@ cp -f "$SCRIPT_DIR/tls_psk_proxy.js" "$SP_DIR/"
 # 界面判定辅助模块（可选）：settle（点完判断界面有没有动）与 frames（视频流取帧）
 cp -f "$SCRIPT_DIR/cdtk_settle.py" "$SP_DIR/"
 cp -f "$SCRIPT_DIR/cdtk_frames.py" "$SP_DIR/"
+# 不可逆操作闸门（cdtk-install/cdtk-fs/cdtk-proc/cdtk-springboard 共用）
+cp -f "$SCRIPT_DIR/cdtk_guard.py" "$SP_DIR/"
 
 # 6. 注册 CLI。
 echo "🔧 注册全局 CLI 命令 (cdtk-*)..."
