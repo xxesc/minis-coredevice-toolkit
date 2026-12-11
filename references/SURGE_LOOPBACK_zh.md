@@ -2,6 +2,8 @@
 
 **中文 | [English](SURGE_LOOPBACK.md)**
 
+> **Surge 的手册把 `reflect` 动作标为从 iOS 6.2.0+、Mac 6.13.0+ 起移除。** 配置仍能加载，`[IP Rewrite]` 行也会被接受，但不起作用，所以本页的配置只在更早的版本上有效。新版本请看 [用 Surge 内置 WireGuard 和中继服务器打通 CDTK 回环](WIREGUARD_RELAY_zh.md)。
+
 让 `cdtk-*` 在单机上连到 CoreDevice RSD 的前提：把 `10.7.0.1` 反射回本机。本仓库只验证过这一套配置。
 
 ---

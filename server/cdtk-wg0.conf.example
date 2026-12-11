@@ -1,0 +1,31 @@
+# CDTK relay server: WireGuard interface template.
+# Copy to /etc/wireguard/cdtk-wg0.conf, fill every <PLACEHOLDER>, then:
+#     chmod 600 /etc/wireguard/cdtk-wg0.conf
+#     systemctl enable --now wg-quick@cdtk-wg0
+# Generate a key pair with:  wg genkey | tee private.key | wg pubkey > public.key
+# You need three pairs (server, client session, passthrough session) and one preshared
+# key for the passthrough session:  wg genpsk > preshared.key
+
+[Interface]
+Address = 10.77.0.1/24
+ListenPort = 51820
+PrivateKey = <SERVER_PRIVATE_KEY>
+MTU = 1280
+# The address cdtk-* connects to. The relay listens here (server/cdtk-rsd-relay.py).
+PostUp = ip -4 addr add 10.7.0.1/32 dev %i || true
+# Allow relayed connections back into this interface while it is up; removed on PreDown.
+PostUp = /usr/local/sbin/cdtk-input-up.py
+PreDown = /usr/local/sbin/cdtk-input-down.py
+
+# Session B (passthrough): Surge hands connections that arrive here to the iOS system
+# network stack, which delivers them to remoted. Its AllowedIPs is the channel address;
+# it does not have to match the phone's Wi-Fi address.
+[Peer]
+PublicKey = <PASSTHROUGH_PUBLIC_KEY>
+PresharedKey = <PASSTHROUGH_PRESHARED_KEY>
+AllowedIPs = 10.77.0.3/32
+
+# Session A (client): carries the phone's own cdtk-* connections to 10.7.0.1.
+[Peer]
+PublicKey = <CLIENT_PUBLIC_KEY>
+AllowedIPs = 10.77.0.2/32, 10.7.0.1/32

@@ -10,7 +10,7 @@
 ## 边界
 
 - 不是越狱：没有 root，不动系统分区，只调用 RSD 暴露的服务。
-- 需要 Surge ≥ 5.23 把 `10.7.0.1` 反射回本机（[回环指南](references/SURGE_LOOPBACK_zh.md)）。
+- 需要用下面两种方式之一把 `10.7.0.1` 送回本机：Surge ≥ 5.23 的 `[IP Rewrite]` 动作 `reflect`（[回环指南](references/SURGE_LOOPBACK_zh.md)），Surge 的手册把它标为从 iOS 6.2.0+、Mac 6.13.0+ 起移除；或者用 Surge 内置的 WireGuard，加上自己运行的中继服务器（[WireGuard 中继指南](references/WIREGUARD_RELAY_zh.md)）。
 - 需要一份 RemotePairing 配对文件（[配对指南](references/PAIRING_GUIDE_zh.md)）；首次插一次 USB 让 `remoted` 通告 listener。
 - 实测环境：iPhone 14 / iOS 27.2.1，宿主 Minis 1.16。其它版本未验证，仓库无 CI。
 
@@ -53,4 +53,4 @@ CDTK_CONFIRM=yes cdtk-install uninstall -y com.example.app
 
 ## 文档
 
-[配对](references/PAIRING_GUIDE_zh.md) · [回环](references/SURGE_LOOPBACK_zh.md) · [排障](references/TROUBLESHOOTING_zh.md) · [技能示例](SKILL.example.md)
+[配对](references/PAIRING_GUIDE_zh.md) · [回环](references/SURGE_LOOPBACK_zh.md) · [WireGuard 中继](references/WIREGUARD_RELAY_zh.md) · [排障](references/TROUBLESHOOTING_zh.md) · [技能示例](SKILL.example.md)

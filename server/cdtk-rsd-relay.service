@@ -1,0 +1,19 @@
+[Unit]
+Description=CDTK RSD TCP relay over cdtk-wg0
+After=network-online.target wg-quick@cdtk-wg0.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/lib/cdtk-rsd-relay.py
+Restart=on-failure
+RestartSec=2
+# One listening socket per relayed port: 49152 and 62078-65535.
+LimitNOFILE=16384
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

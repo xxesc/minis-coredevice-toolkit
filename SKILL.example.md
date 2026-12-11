@@ -29,7 +29,7 @@ compatibility: "iOS 27.3 (实测) · iSH/Alpine aarch64 · Node.js 18+ · Python
 ## 前置条件（缺一不可，且都需要人来做）
 
 1. iPhone，已开启「开发者模式」；
-2. Surge ≥ 5.23，按 `references/SURGE_LOOPBACK.md` 配好 `10.7.0.1` 回环；
+2. Surge ≥ 5.23，按 `references/SURGE_LOOPBACK.md` 配好 `10.7.0.1` 回环（Surge 的手册把 `reflect` 标为 iOS 6.2.0+ 起移除，新版本改用 `references/WIREGUARD_RELAY_zh.md` 的 WireGuard 中继方案）；
 3. 一份 RemotePairing 配对文件（StikPair 或 wloc 导出），放到 `/root/.cdtk/pairing/`，权限 `0600`；
 4. 宿主是 Minis（iSH / Alpine Linux，aarch64）。
 

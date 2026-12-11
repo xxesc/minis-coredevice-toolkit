@@ -1,0 +1,7 @@
+{
+  "ssh_host": "root@relay.example.com",
+  "ledger": true,
+  "ledger_path": "/root/ops-ledger.md",
+  "ledger_node": "relay-1",
+  "archive_dir": "/root/ops/archive"
+}

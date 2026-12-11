@@ -10,7 +10,7 @@ Drive iOS CoreDevice (RSD) services from a shell **on the iPhone itself**: insta
 ## Scope
 
 - No root, no system partitions — only the services RSD exposes.
-- Needs Surge ≥ 5.23 reflecting `10.7.0.1` back to the phone ([loopback guide](references/SURGE_LOOPBACK.md)).
+- Needs one of two ways to bring `10.7.0.1` back to the phone: Surge ≥ 5.23 with the `[IP Rewrite]` action `reflect` ([loopback guide](references/SURGE_LOOPBACK.md)), which Surge's manual marks as removed in iOS 6.2.0+ and Mac 6.13.0+; or Surge's built-in WireGuard with a relay server you run ([WireGuard relay guide](references/WIREGUARD_RELAY.md)).
 - Needs a RemotePairing record ([pairing guide](references/PAIRING_GUIDE.md)); one USB plug-in gets `remoted` to advertise the listener.
 - Verified on iPhone 14 / iOS 27.2.1, host Minis 1.16. Other versions untested, no CI.
 
@@ -53,4 +53,4 @@ Gated: `cdtk-install uninstall`, `cdtk-fs app rm` / `media rm`, `cdtk-proc signa
 
 ## Docs
 
-[Pairing](references/PAIRING_GUIDE.md) · [Loopback](references/SURGE_LOOPBACK.md) · [Troubleshooting](references/TROUBLESHOOTING.md) · [Skill example](SKILL.example.md)
+[Pairing](references/PAIRING_GUIDE.md) · [Loopback](references/SURGE_LOOPBACK.md) · [WireGuard relay](references/WIREGUARD_RELAY.md) · [Troubleshooting](references/TROUBLESHOOTING.md) · [Skill example](SKILL.example.md)

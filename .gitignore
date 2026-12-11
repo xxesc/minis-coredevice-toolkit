@@ -19,3 +19,6 @@ rp_pairing_file.plist
 .tg_env
 *.session
 .env
+
+# cdtk-channel-check 的个人配置，含服务器地址
+tools/cdtk-channel-check.local.json

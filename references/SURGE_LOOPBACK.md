@@ -2,6 +2,8 @@
 
 **English | [中文](SURGE_LOOPBACK_zh.md)**
 
+> **Surge's manual marks the `reflect` action as removed in iOS 6.2.0+ and Mac 6.13.0+.** The profile still loads and the `[IP Rewrite]` line is accepted, but it has no effect, so the setup on this page only works on earlier versions. On newer versions see [CDTK loopback with Surge WireGuard and a relay server](WIREGUARD_RELAY.md).
+
 For `cdtk-*` to reach CoreDevice RSD from the phone itself, `10.7.0.1` has to be reflected back to the device. This is
 the only setup verified by this repository.
 
