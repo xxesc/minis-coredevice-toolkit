@@ -25,15 +25,38 @@ from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from cryptography.hazmat.primitives import hashes
 
-import pymobiledevice3.remote.tunnel_service as tunnel_service
-import pymobiledevice3.remote.userspace_tunnel as userspace_tunnel
-from pymobiledevice3.remote.tunnel_service import RemotePairingTcpTunnel
-from pymobiledevice3.remote.userspace_tunnel import UserspaceTun, UserspaceDialPlane
-from pymobiledevice3.remote.remote_service_discovery import RemoteServiceDiscoveryService
-from pymobiledevice3.remote.remotexpc import default_handshake_uuid
+# ── pymobiledevice3 延迟导入（lazy imports）────────────────────────────────
+# pymobiledevice3 的导入链很重（tunnel_service → questionary / prompt_toolkit /
+# requests / qh3 …），在 iSH 上要十几秒。pair-verify / createListener 只用到
+# cryptography + json，真正需要这些模块的是「建隧道之后」。改成按需导入后，
+# 回环不通、配对记录失效这类提前失败的路径以及 cdtk-doctor 第 4–5 步都不用再
+# 为无关依赖买单。
+_PMD_SPEC = {
+    "tunnel_service": ("pymobiledevice3.remote.tunnel_service", None),
+    "userspace_tunnel": ("pymobiledevice3.remote.userspace_tunnel", None),
+    "RemotePairingTcpTunnel": ("pymobiledevice3.remote.tunnel_service", "RemotePairingTcpTunnel"),
+    "UserspaceTun": ("pymobiledevice3.remote.userspace_tunnel", "UserspaceTun"),
+    "UserspaceDialPlane": ("pymobiledevice3.remote.userspace_tunnel", "UserspaceDialPlane"),
+    "RemoteServiceDiscoveryService": ("pymobiledevice3.remote.remote_service_discovery", "RemoteServiceDiscoveryService"),
+    "default_handshake_uuid": ("pymobiledevice3.remote.remotexpc", "default_handshake_uuid"),
+}
+_PMD_CACHE = {}
 
-def _env_float(name, default, lo=None):
-    """宽容解析环境变量：不合法就用默认值并在 stderr 提醒，绝不让 import 崩掉。"""
+def _pmd(name):
+    """按需导入 pymobiledevice3 组件并缓存。"""
+    if name not in _PMD_CACHE:
+        import importlib
+        mod_name, attr = _PMD_SPEC[name]
+        mod = importlib.import_module(mod_name)
+        _PMD_CACHE[name] = mod if attr is None else getattr(mod, attr)
+    return _PMD_CACHE[name]
+
+def _env_float(name, default, lo=None, zero_means_unlimited=False):
+    """宽容解析环境变量：不合法就用默认值并在 stderr 提醒，绝不让 import 崩掉。
+
+    zero_means_unlimited=True 时 0 表示「不限」（如 CDTK_SCAN_BUDGET=0）；
+    其余小于下限的值夹到下限并提醒，而不是静默回退默认值。
+    """
     raw = os.environ.get(name)
     if raw is None or raw.strip() == "":
         return default
@@ -42,8 +65,11 @@ def _env_float(name, default, lo=None):
     except ValueError:
         print("[cdtk] %s=%r 不是数字，按默认 %s 处理" % (name, raw, default), file=sys.stderr)
         return default
+    if zero_means_unlimited and val == 0:
+        return 0.0
     if lo is not None and val < lo:
-        return 0.0 if lo == 1.0 else default   # <=0 约定为"不限"
+        print("[cdtk] %s=%r 小于下限 %s，按 %s 处理" % (name, raw, lo, lo), file=sys.stderr)
+        return lo
     return val
 
 def _env_int(name, default, lo=None, hi=None):
@@ -223,7 +249,7 @@ def host_handshake_uuid(record=None):
                 return uuid.UUID(str(ident))
             except Exception:
                 print("[cdtk] 配对记录 identifier 无法解析为 UUID: %r" % (ident,), file=sys.stderr)
-    return default_handshake_uuid()
+    return _pmd("default_handshake_uuid")()
 
 
 def _is_stale_pairing_failure(err):
@@ -244,16 +270,24 @@ def _is_stale_pairing_failure(err):
     return "0 bytes read on a total of 9 expected bytes" in text
 
 def _is_port_level_failure(err):
-    """端口层失败（该扫端口） vs 设备层失败（端口活着但没醒，别扫）。"""
+    """端口层失败（该扫端口） vs 设备层失败（端口活着但没醒，别扫）。
+
+    只认明确的连接级错误：以前把泛化的 `OSError` / `ConnectionError` 文本也算进来，
+    结果任何无关的 OSError（EMFILE、权限、参数错）都会触发 49152-65535 全量扫描——
+    而扫描本身会对 remoted 做「源地址替换」，代价极高。
+    """
     if isinstance(err, asyncio.TimeoutError):
         return False
     if _is_stale_pairing_failure(err):
         # 端口活着、pair-verify 都过了，只是设备不认这份配对记录 —— 扫描毫无意义
         return False
+    if isinstance(err, (ConnectionRefusedError, ConnectionResetError, BrokenPipeError)):
+        return True
+    if isinstance(err, asyncio.IncompleteReadError):
+        return True
     text = "%s %r" % (type(err).__name__, err)
-    return any(k in text for k in ("Refused", "ConnectionReset", "IncompleteReadError",
-                                  "0 bytes read", "ConnectionError", "OSError",
-                                  "Cannot connect", "unreachable"))
+    return any(k in text for k in ("Refused", "ConnectionReset", "Cannot connect",
+                                  "unreachable", "Network is unreachable"))
 
 async def _tcp_probe(host, port, timeout):
     w = None
@@ -294,7 +328,7 @@ async def rsd_fingerprint(host, port, timeout=1.5):
             except Exception:
                 pass
 
-SCAN_BUDGET = _env_float("CDTK_SCAN_BUDGET", 60.0, lo=1.0)
+SCAN_BUDGET = _env_float("CDTK_SCAN_BUDGET", 60.0, lo=1.0, zero_means_unlimited=True)
 
 async def scan_for_rsd_port(host=None, skip=()):
     """分块扫描 49152-65535，先批量 TCP 探活、再对候选做 RPPairing 指纹。
@@ -385,17 +419,36 @@ def find_pairing_file():
         if not p.is_dir():
             continue
         for f in p.glob("*.plist"):
-            candidates.append(str(f))
+            candidates.append(f)
 
+    # 按修改时间倒序：重新配对后用户通常是把新文件放进同一个目录，
+    # 旧记录可能还在。以前用目录顺序取第一个合法文件，结果可能一直读到
+    # 那份已失效的旧文件（doctor 反复报 stale pairing）。现在优先最新的。
+    def _mtime(p):
+        try:
+            return p.stat().st_mtime
+        except OSError:
+            return 0.0
+
+    candidates.sort(key=_mtime, reverse=True)
+
+    valid = []
     for cand in candidates:
         try:
             with open(cand, "rb") as fp:
                 pl = plistlib.load(fp)
             if isinstance(pl, dict) and "identifier" in pl and "private_key" in pl and "public_key" in pl:
-                return cand
+                valid.append(cand)
         except Exception:
             continue
-    return None
+    if not valid:
+        return None
+    chosen = valid[0]
+    if len(valid) > 1:
+        others = ", ".join(str(x) for x in valid[1:])
+        print("[cdtk] 发现 %d 份有效配对记录，使用最新的 %s（忽略：%s）"
+              % (len(valid), chosen, others), file=sys.stderr)
+    return str(chosen)
 
 def load_pairing(pairing_path=None, isolate=True):
     target = pairing_path or find_pairing_file()
@@ -436,6 +489,22 @@ def load_pairing(pairing_path=None, isolate=True):
             
             isolated_target = secure_dir / Path(target).name
             if os.path.abspath(target) != str(isolated_target):
+                # 已有一份同名但内容不同的隔离副本时，不要覆盖它（可能是另一份仍在用的配对记录）；
+                # 改用一个带内容哈希后缀的文件名。
+                try:
+                    with open(target, "rb") as _f:
+                        _src_bytes = _f.read()
+                except OSError:
+                    _src_bytes = b""
+                if isolated_target.exists():
+                    try:
+                        _same = isolated_target.read_bytes() == _src_bytes
+                    except OSError:
+                        _same = False
+                    if not _same and _src_bytes:
+                        import hashlib
+                        _h = hashlib.sha256(_src_bytes).hexdigest()[:8]
+                        isolated_target = secure_dir / ("%s-%s%s" % (Path(target).stem, _h, Path(target).suffix or ".plist"))
                 tmp_path = str(isolated_target) + ".tmp.%d" % os.getpid()
                 try:
                     fd = os.open(tmp_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
@@ -687,11 +756,11 @@ class CoreDeviceSession:
                     "所以握手阶段永远是通过的，只有真建隧道时才会暴露。\n"
                     "常见起因：改过锁屏密码、恢复过系统、或在这台手机上重新配对过。\n"
                     "  ① 重新导出一份配对记录（StikPair，或电脑上的 wloc）；\n"
-                    "  ② cp '<新导出>.plist' /root/.cdtk/pairing/rp_pairing_file.plist\n"
-                    "     chmod 600 /root/.cdtk/pairing/rp_pairing_file.plist\n"
+                    "  ② cp '<新导出>.plist' /root/.cdtk/pairing/pairingFile.plist\n"
+                    "     chmod 600 /root/.cdtk/pairing/pairingFile.plist\n"
                     "  ③ 确认身份确实换了（identifier 是稳定 UUID，不是设备 UDID）：\n"
                     "     python3 -c \"import plistlib;print(plistlib.load(open("
-                    "'/root/.cdtk/pairing/rp_pairing_file.plist','rb'))['identifier'])\"\n"
+                    "'/root/.cdtk/pairing/pairingFile.plist','rb'))['identifier'])\"\n"
                     "  ④ cdtk-doctor 第 6 步复查。\n"
                     "注意：这不是回环问题，重插 USB 与重启手机都不会有用。\n"
                     "详见 references/PAIRING_GUIDE_zh.md 的「配对记录什么时候会失效」。"
@@ -750,16 +819,16 @@ class CoreDeviceSession:
             await self._wait_node_ready(timeout=10.0)
 
             self.r_sock, self.w_sock = await asyncio.open_unix_connection(self.sock_path)
-            self.tcp_tunnel = RemotePairingTcpTunnel(self.r_sock, self.w_sock)
+            self.tcp_tunnel = _pmd("RemotePairingTcpTunnel")(self.r_sock, self.w_sock)
             handshake_res = await self.tcp_tunnel.request_tunnel_establish()
 
             server_addr = handshake_res["serverAddress"]
             server_port = handshake_res["serverRSDPort"]
             client_params = handshake_res["clientParameters"]
             
-            tunnel_service.USE_USERSPACE_TUNNEL = True
+            _pmd("tunnel_service").USE_USERSPACE_TUNNEL = True
             self._set_userspace_flag = True
-            self.userspace_tun = UserspaceTun()
+            self.userspace_tun = _pmd("UserspaceTun")()
             self.userspace_tun.addr = client_params["address"]
             self.userspace_tun.mtu = client_params["mtu"]
             await self.userspace_tun.up()
@@ -769,13 +838,13 @@ class CoreDeviceSession:
             self.read_task = asyncio.create_task(self.tcp_tunnel.sock_read_task())
             self.tun_read_task = asyncio.create_task(self.tcp_tunnel.tun_read_task())
 
-            self.dial_plane = UserspaceDialPlane(self.userspace_tun, server_addr)
+            self.dial_plane = _pmd("UserspaceDialPlane")(self.userspace_tun, server_addr)
             await self.dial_plane.__aenter__()
 
             if os.environ.get("CDTK_DEBUG") == "1":
                 print("[cdtk] RSD handshake uuid = %s（与 pair-verify 身份一致）" % self.handshake_uuid,
                       file=sys.stderr)
-            self.rsd = RemoteServiceDiscoveryService(
+            self.rsd = _pmd("RemoteServiceDiscoveryService")(
                 (server_addr, server_port),
                 open_connection=self.dial_plane.dial,
                 handshake_uuid=self.handshake_uuid,
@@ -785,8 +854,8 @@ class CoreDeviceSession:
             # 登记为当前进程的活动用户态隧道：触控 (touch_session)、投屏等由设备主动推流的服务
             # 据此把 UDP 接收端开在 pytcp 栈上；不登记会退回内核 socket，报 local_address is unavailable
             self.tun = self.userspace_tun
-            userspace_tunnel._active_tunnel = self
-            userspace_tunnel.USERSPACE_ACTIVE = True
+            _pmd("userspace_tunnel")._active_tunnel = self
+            _pmd("userspace_tunnel").USERSPACE_ACTIVE = True
             return self
         except Exception:
             await self.__aexit__(None, None, None)
@@ -794,12 +863,15 @@ class CoreDeviceSession:
 
     async def __aexit__(self, exc_type, exc_val, exc_tb):
         # 严谨防御性资源回收：避免单个异常导致子进程与 Socket 泄漏
-        if getattr(userspace_tunnel, "_active_tunnel", None) is self:
-            userspace_tunnel._active_tunnel = None
-            userspace_tunnel.USERSPACE_ACTIVE = False
+        _ut = _PMD_CACHE.get("userspace_tunnel")
+        if _ut is not None and getattr(_ut, "_active_tunnel", None) is self:
+            _ut._active_tunnel = None
+            _ut.USERSPACE_ACTIVE = False
         if getattr(self, "_set_userspace_flag", False):
-            try: tunnel_service.USE_USERSPACE_TUNNEL = False
-            except Exception: pass
+            _ts = _PMD_CACHE.get("tunnel_service")
+            if _ts is not None:
+                try: _ts.USE_USERSPACE_TUNNEL = False
+                except Exception: pass
             self._set_userspace_flag = False
         self.tun = None
 

@@ -77,11 +77,27 @@ function startProxy(psk) {
     process.exit(0);
   });
 
+  // 这条 Unix socket 是给「一个会话」用的：整条 TLS 隧道只有一条流。
+  // 若同时接入第二个客户端，两路数据会交错写进同一个 tlsSocket，把隧道写坏。
+  // 所以只允许一个活动客户端，多余的直接拒掉。
+  let activeClient = null;
   const server = net.createServer((clientSocket) => {
-    clientSocket.pipe(tlsSocket);
-    tlsSocket.pipe(clientSocket);
+    if (activeClient && !activeClient.destroyed) {
+      console.error('Rejecting extra client connection (relay is single-client)');
+      clientSocket.destroy();
+      return;
+    }
+    activeClient = clientSocket;
+    clientSocket.on('close', () => { if (activeClient === clientSocket) activeClient = null; });
     clientSocket.on('error', () => {});
     tlsSocket.on('error', () => {});
+    clientSocket.pipe(tlsSocket);
+    tlsSocket.pipe(clientSocket);
+  });
+
+  server.on('error', (err) => {
+    console.error('Relay server error:', err.message);
+    process.exit(1);
   });
 
   server.listen(unixSock, () => {});

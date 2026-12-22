@@ -5,15 +5,38 @@ cdtk-proc: 基于 DVT Instruments (dtservicehub) 的系统级进程特权与内�
 免电脑、免越狱，实现应用内存限制解锁 (Jetsam Waive)、防杀后台及底层信号调度
 """
 
+# cdtk-daemon：如果守护进程在跑，把这次调用交给它（省掉每条命令 10–20s 的导入 + 3s 握手）。
+import os as _os, sys as _sys
+try:
+    import cdtk_daemon_client as _cdc
+    _cdc.proxy_if_running(_os.path.basename(_sys.argv[0]) or "cdtk")
+except Exception:
+    pass
+
 import argparse
 import asyncio
 import sys
 import time
 
-from coredevice_session import CoreDeviceSession
-from pymobiledevice3.services.dvt.instruments.dvt_provider import DvtProvider
-from pymobiledevice3.services.dvt.instruments.process_control import ProcessControl
 
+# ── 延迟导入（lazy imports）────────────────────────────────────────────────
+# coredevice_session / pymobiledevice3 的导入链很重（tunnel_service →
+# questionary / prompt_toolkit / requests / qh3 …），在 iSH 上要十几秒。
+# 这些名字只在真正执行命令时才用得到，所以改成用到时才导入：
+# `--help`、参数错误等路径不再为无关依赖买单。
+_LAZY_IMPORTS = {
+    "CoreDeviceSession": ("coredevice_session", "CoreDeviceSession"),
+    "DvtProvider": ("pymobiledevice3.services.dvt.instruments.dvt_provider", "DvtProvider"),
+    "ProcessControl": ("pymobiledevice3.services.dvt.instruments.process_control", "ProcessControl"),
+}
+
+def _load_imports():
+    """真正执行命令前把重依赖导进来（--help / 参数错误不会走到这里）。"""
+    import importlib
+    g = globals()
+    for name, (mod_name, attr) in _LAZY_IMPORTS.items():
+        if name not in g:
+            g[name] = getattr(importlib.import_module(mod_name), attr)
 
 async def resolve_pid(pc, target):
     """解析 target（可以是纯数字 PID 或应用的 Bundle ID）为真实进程 PID"""
@@ -139,6 +162,7 @@ def main():
         return 1
 
     args = parser.parse_args()
+    _load_imports()
     try:
         return asyncio.run(args.func(args))
     except KeyboardInterrupt:

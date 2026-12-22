@@ -4,6 +4,14 @@ cdtk-install: iOS 极客侧载与安装中枢 (基于 CoreDevice RSD & installat
 支持应用查询 (list)、IPA 原生直装 (install)、一键干净卸载 (uninstall) 以及本地自签名集成
 """
 
+# cdtk-daemon：如果守护进程在跑，把这次调用交给它（省掉每条命令 10–20s 的导入 + 3s 握手）。
+import os as _os, sys as _sys
+try:
+    import cdtk_daemon_client as _cdc
+    _cdc.proxy_if_running(_os.path.basename(_sys.argv[0]) or "cdtk")
+except Exception:
+    pass
+
 import argparse
 import asyncio
 import json
@@ -17,8 +25,24 @@ import tempfile
 import zipfile
 from pathlib import Path, PurePosixPath
 
-from coredevice_session import CoreDeviceSession
-from pymobiledevice3.services.installation_proxy import InstallationProxyService
+
+# ── 延迟导入（lazy imports）────────────────────────────────────────────────
+# coredevice_session / pymobiledevice3 的导入链很重（tunnel_service →
+# questionary / prompt_toolkit / requests / qh3 …），在 iSH 上要十几秒。
+# 这些名字只在真正执行命令时才用得到，所以改成用到时才导入：
+# `--help`、参数错误等路径不再为无关依赖买单。
+_LAZY_IMPORTS = {
+    "CoreDeviceSession": ("coredevice_session", "CoreDeviceSession"),
+    "InstallationProxyService": ("pymobiledevice3.services.installation_proxy", "InstallationProxyService"),
+}
+
+def _load_imports():
+    """真正执行命令前把重依赖导进来（--help / 参数错误不会走到这里）。"""
+    import importlib
+    g = globals()
+    for name, (mod_name, attr) in _LAZY_IMPORTS.items():
+        if name not in g:
+            g[name] = getattr(importlib.import_module(mod_name), attr)
 
 STREAM_THRESHOLD = 256 * 1024 * 1024   # 超过 256MB 走流式，避免整包进内存
 
@@ -729,6 +753,7 @@ def main():
     p_un.add_argument("-y", "--yes", action="store_true", help="确认执行卸载（必需参数）")
 
     args = parser.parse_args()
+    _load_imports()
     if args.cmd == "list":
         sys.exit(asyncio.run(cmd_list(args)))
     elif args.cmd == "info":

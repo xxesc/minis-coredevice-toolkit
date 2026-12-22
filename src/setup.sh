@@ -100,6 +100,11 @@ cp -f "$SCRIPT_DIR/cdtk_settle.py" "$SP_DIR/"
 cp -f "$SCRIPT_DIR/cdtk_frames.py" "$SP_DIR/"
 # 不可逆操作闸门（cdtk-install/cdtk-fs/cdtk-proc/cdtk-springboard 共用）
 cp -f "$SCRIPT_DIR/cdtk_guard.py" "$SP_DIR/"
+# 守护进程（可选）：常驻复用隧道，避免每条命令重付握手/导入成本
+cp -f "$SCRIPT_DIR/cdtk_daemon.py" "$SP_DIR/"
+cp -f "$SCRIPT_DIR/cdtk_daemon_client.py" "$SP_DIR/"
+# 预编译字节码：iSH 是 x86 模拟，解析 .py 很慢，预编译可省掉每次启动的解析时间
+python3 -m compileall -q "$SP_DIR/coredevice_session.py" >/dev/null 2>&1 || true
 
 # 5b. TLS-PSK 桥：优先 Rust 版 cdtk-relay（无 Node 依赖，常驻 ~10MB vs Node ~650MB）。
 #     有预编译二进制就直接装；否则在装了 cargo 的环境里现场构建；都没有则回退 Node 脚本。
@@ -120,7 +125,7 @@ fi
 # 6. 注册 CLI。
 echo "🔧 注册全局 CLI 命令 (cdtk-*)..."
 mkdir -p /usr/local/bin
-for tool in cdtk-install cdtk-ctrl cdtk-profile cdtk-fs cdtk-diag cdtk-crash cdtk-inspect cdtk-springboard cdtk-proc cdtk-doctor; do
+for tool in cdtk-install cdtk-ctrl cdtk-profile cdtk-fs cdtk-diag cdtk-crash cdtk-inspect cdtk-springboard cdtk-proc cdtk-doctor cdtk-daemon; do
   if [ -f "$SCRIPT_DIR/$tool" ]; then
     chmod +x "$SCRIPT_DIR/$tool"
     if [ "$LINK_MODE" -eq 1 ]; then

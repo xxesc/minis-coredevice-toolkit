@@ -14,6 +14,22 @@ import socket
 import subprocess
 import sys
 import time
+# cdtk-daemon：如果守护进程正持有设备隧道，体检另开裸 RSD 会话会把它顶掉 —— 先提示停掉。
+try:
+    if os.environ.get("CDTK_INSIDE_DAEMON") != "1" and os.environ.get("CDTK_NO_DAEMON") != "1":
+        if not any(a in ("-h", "--help") for a in sys.argv[1:]):
+            import cdtk_daemon_client as _cdc
+            _info = _cdc._ping()
+            if _info and _info.get("session"):
+                sys.stderr.write(
+                    "cdtk-daemon 正在运行并持有设备隧道；cdtk-doctor 会另开一条 RSD 会话把它顶掉。\n"
+                    "请先 `cdtk-daemon stop` 再跑体检。\n")
+                sys.exit(2)
+except SystemExit:
+    raise
+except Exception:
+    pass
+
 
 # ANSI colors
 GREEN = "\033[32m"
@@ -363,17 +379,17 @@ class Doctor:
                      "      exported, or the phone was restored / re-paired.\n"
                      "      This is NOT a loopback problem — replugging USB and rebooting will not help.\n"
                      "      1) Re-export the pairing file from StikPair (after the passcode change);\n"
-                     "      2) cp '<new>.plist' /root/.cdtk/pairing/rp_pairing_file.plist && chmod 600 /root/.cdtk/pairing/rp_pairing_file.plist\n"
+                     "      2) cp '<new>.plist' /root/.cdtk/pairing/pairingFile.plist && chmod 600 /root/.cdtk/pairing/pairingFile.plist\n"
                      "      3) Confirm the identity really changed:\n"
-                     "         python3 -c \"import plistlib;print(plistlib.load(open('/root/.cdtk/pairing/rp_pairing_file.plist','rb'))['identifier'])\"")
+                     "         python3 -c \"import plistlib;print(plistlib.load(open('/root/.cdtk/pairing/pairingFile.plist','rb'))['identifier'])\"")
                     if not is_zh else
                     ("这一层 Pair-Verify 抓不到 —— 它只验 host 签名，不查设备端有没有这条 host 记录。\n"
                      "      常见起因：导出记录之后设过或改过锁屏密码，或恢复系统 / 重新配对过。\n"
                      "      这不是回环问题，重插 USB、重启手机都不会有用。\n"
                      "      ① 用 StikPair 重新导出配对文件（要在改密码之后导）；\n"
-                     "      ② cp '<新导出>.plist' /root/.cdtk/pairing/rp_pairing_file.plist && chmod 600 /root/.cdtk/pairing/rp_pairing_file.plist\n"
+                     "      ② cp '<新导出>.plist' /root/.cdtk/pairing/pairingFile.plist && chmod 600 /root/.cdtk/pairing/pairingFile.plist\n"
                      "      ③ 确认身份确实换成了新的一条：\n"
-                     "         python3 -c \"import plistlib;print(plistlib.load(open('/root/.cdtk/pairing/rp_pairing_file.plist','rb'))['identifier'])\"")
+                     "         python3 -c \"import plistlib;print(plistlib.load(open('/root/.cdtk/pairing/pairingFile.plist','rb'))['identifier'])\"")
                 ))
             elif isinstance(e, asyncio.TimeoutError):
                 print(f"  {FAIL} " + ("Device accepted the tunnel request but never replied (timeout)"
@@ -501,6 +517,21 @@ async def main():
     return doc.print_summary()
 
 if __name__ == "__main__":
+    if "-h" in sys.argv[1:] or "--help" in sys.argv[1:]:
+        print(
+            "cdtk-doctor — CoreDevice RSD 环境体检\n"
+            "\n"
+            "用法: cdtk-doctor [选项]\n"
+            "  （无选项）        跑完整 6 步体检（第 5/6 步会做真实握手并建一次隧道）\n"
+            "  --zh / --cn       中文输出（默认按 LANG 自动判断）\n"
+            "  --show-udid       显示完整配对标识（默认打码）\n"
+            "  --no-sweep        不清理 /tmp 下残留的 cdtk_* 会话目录\n"
+            "  -h, --help        显示本帮助（不会连接设备）\n"
+            "\n"
+            "注意：体检会发起真实握手（与正在运行的 cdtk 会话同锁排队），\n"
+            "      装包/拷沙盒等长任务进行中不要跑。"
+        )
+        sys.exit(0)
     try:
         from coredevice_session import SessionBusyError
         try:

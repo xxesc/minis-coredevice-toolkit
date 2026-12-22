@@ -5,6 +5,14 @@ cdtk-crash: 原生系统崩溃与闪退日志透视器 (Crash Reports Analyzer)
 基于 CoreDevice RSD + com.apple.crashreportcopymobile 协议
 """
 
+# cdtk-daemon：如果守护进程在跑，把这次调用交给它（省掉每条命令 10–20s 的导入 + 3s 握手）。
+import os as _os, sys as _sys
+try:
+    import cdtk_daemon_client as _cdc
+    _cdc.proxy_if_running(_os.path.basename(_sys.argv[0]) or "cdtk")
+except Exception:
+    pass
+
 import argparse
 import asyncio
 import json
@@ -15,8 +23,24 @@ import sys
 from pathlib import Path
 from urllib.parse import quote
 
-from coredevice_session import CoreDeviceSession
-from pymobiledevice3.services.crash_reports import CrashReportsManager
+
+# ── 延迟导入（lazy imports）────────────────────────────────────────────────
+# coredevice_session / pymobiledevice3 的导入链很重（tunnel_service →
+# questionary / prompt_toolkit / requests / qh3 …），在 iSH 上要十几秒。
+# 这些名字只在真正执行命令时才用得到，所以改成用到时才导入：
+# `--help`、参数错误等路径不再为无关依赖买单。
+_LAZY_IMPORTS = {
+    "CoreDeviceSession": ("coredevice_session", "CoreDeviceSession"),
+    "CrashReportsManager": ("pymobiledevice3.services.crash_reports", "CrashReportsManager"),
+}
+
+def _load_imports():
+    """真正执行命令前把重依赖导进来（--help / 参数错误不会走到这里）。"""
+    import importlib
+    g = globals()
+    for name, (mod_name, attr) in _LAZY_IMPORTS.items():
+        if name not in g:
+            g[name] = getattr(importlib.import_module(mod_name), attr)
 
 BUG_TYPES = {
     "109": "Crash (崩溃/内存越界)",
@@ -365,6 +389,7 @@ def main():
     p_lat.add_argument("-s", "--save", "--pull", action="store_true", help="同时自动保存到 /var/minis/workspace/crash/ 并生成安全预览链接")
 
     args = p.parse_args()
+    _load_imports()
     if args.subcommand == "list":
         sys.exit(asyncio.run(cmd_list(args)))
     elif args.subcommand == "view":

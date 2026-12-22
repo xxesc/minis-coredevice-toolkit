@@ -4,14 +4,38 @@ cdtk-fs: 基于 CoreDevice RSD 底层通道的 iOS 原生沙盒穿透与媒体�
 免电脑、免越狱，直接与 iOS 沙盒软禁服务 (house_arrest) 及媒体传输 (afc) 交互
 """
 
+# cdtk-daemon：如果守护进程在跑，把这次调用交给它（省掉每条命令 10–20s 的导入 + 3s 握手）。
+import os as _os, sys as _sys
+try:
+    import cdtk_daemon_client as _cdc
+    _cdc.proxy_if_running(_os.path.basename(_sys.argv[0]) or "cdtk")
+except Exception:
+    pass
+
 import argparse
 import asyncio
 import os
 import sys
 
-from coredevice_session import CoreDeviceSession
-from pymobiledevice3.services.afc import AfcService
-from pymobiledevice3.services.house_arrest import HouseArrestService
+
+# ── 延迟导入（lazy imports）────────────────────────────────────────────────
+# coredevice_session / pymobiledevice3 的导入链很重（tunnel_service →
+# questionary / prompt_toolkit / requests / qh3 …），在 iSH 上要十几秒。
+# 这些名字只在真正执行命令时才用得到，所以改成用到时才导入：
+# `--help`、参数错误等路径不再为无关依赖买单。
+_LAZY_IMPORTS = {
+    "AfcService": ("pymobiledevice3.services.afc", "AfcService"),
+    "CoreDeviceSession": ("coredevice_session", "CoreDeviceSession"),
+    "HouseArrestService": ("pymobiledevice3.services.house_arrest", "HouseArrestService"),
+}
+
+def _load_imports():
+    """真正执行命令前把重依赖导进来（--help / 参数错误不会走到这里）。"""
+    import importlib
+    g = globals()
+    for name, (mod_name, attr) in _LAZY_IMPORTS.items():
+        if name not in g:
+            g[name] = getattr(importlib.import_module(mod_name), attr)
 
 def validate_bundle_id(bid):
     import re
@@ -328,6 +352,7 @@ def main():
     a_rm.add_argument("--recursive", action="store_true", help="目录递归删除")
 
     args = parser.parse_args()
+    _load_imports()
 
     if args.target == "media":
         if args.subaction == "ls": sys.exit(asyncio.run(cmd_media_ls(args)))
