@@ -33,9 +33,15 @@ done
 echo "🚀 开始安装 CoreDevice RSD 工具链 (coredevice-toolkit / cdtk)..."
 
 # 1. 系统依赖。command -v 是 POSIX，which 在部分精简环境不存在。
-echo "📦 检查系统依赖 (Node.js, Python3)..."
-command -v node >/dev/null 2>&1 || apk add nodejs
+echo "📦 检查系统依赖 (Python3)..."
 command -v python3 >/dev/null 2>&1 || apk add python3 py3-pip
+# Node.js 只在没有 Rust 版桥 (cdtk-relay) 时作为回退才需要
+if [ ! -x "$SCRIPT_DIR/cdtk-relay" ] && ! command -v cdtk-relay >/dev/null 2>&1; then
+  if ! command -v node >/dev/null 2>&1; then
+    echo "📦 安装 Node.js (TLS-PSK 桥回退用；可选安装 cargo 以使用更轻量的 cdtk-relay)"
+    apk add nodejs
+  fi
+fi
 if ! command -v zsign >/dev/null 2>&1; then
   echo "ℹ️  未检测到 zsign（仅 cdtk-install 的本地重签名功能需要，可选）"
 fi
@@ -94,6 +100,22 @@ cp -f "$SCRIPT_DIR/cdtk_settle.py" "$SP_DIR/"
 cp -f "$SCRIPT_DIR/cdtk_frames.py" "$SP_DIR/"
 # 不可逆操作闸门（cdtk-install/cdtk-fs/cdtk-proc/cdtk-springboard 共用）
 cp -f "$SCRIPT_DIR/cdtk_guard.py" "$SP_DIR/"
+
+# 5b. TLS-PSK 桥：优先 Rust 版 cdtk-relay（无 Node 依赖，常驻 ~10MB vs Node ~650MB）。
+#     有预编译二进制就直接装；否则在装了 cargo 的环境里现场构建；都没有则回退 Node 脚本。
+RELAY_SRC="$SCRIPT_DIR/rust/cdtk-relay"
+if [ -x "$SCRIPT_DIR/cdtk-relay" ]; then
+  install -m 755 "$SCRIPT_DIR/cdtk-relay" /usr/local/bin/cdtk-relay
+  echo "✅ 已安装 Rust TLS-PSK 桥: /usr/local/bin/cdtk-relay"
+elif [ -d "$RELAY_SRC" ] && command -v cargo >/dev/null 2>&1; then
+  echo "⚙️  构建 Rust TLS-PSK 桥 (cargo build --release -j 1, 首次需数分钟)..."
+  (cd "$RELAY_SRC" && cargo build --release -j 1) && \
+    install -m 755 "$RELAY_SRC/target/release/cdtk-relay" /usr/local/bin/cdtk-relay && \
+    echo "✅ 已安装 Rust TLS-PSK 桥: /usr/local/bin/cdtk-relay"
+fi
+if [ ! -x /usr/local/bin/cdtk-relay ]; then
+  echo "ℹ️  未安装 cdtk-relay，将使用 Node.js 版 tls_psk_proxy.js 回退"
+fi
 
 # 6. 注册 CLI。
 echo "🔧 注册全局 CLI 命令 (cdtk-*)..."

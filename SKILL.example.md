@@ -2,7 +2,7 @@
 name: coredevice-toolkit
 description: "iOS 免电脑免越狱的 CoreDevice RSD 工具链（CDTK）：本地回环 + TLS-PSK 桥接 + 用户态协议栈，在 iPhone 单机内建开发者隧道。用于侧载装/卸 IPA、硬件级点按、读写沙盒、描述文件、主屏、进程豁免、崩溃与电池诊断。"
 triggers: "cdtk,CoreDevice,侧载,装IPA,自签,沙盒,崩溃,描述文件,电池"
-compatibility: "iOS 27.3 (实测) · iSH/Alpine aarch64 · Node.js 18+ · Python 3.10+ · Surge ≥ 5.23"
+compatibility: "iOS 27.3 (实测) · iSH/Alpine aarch64 · Node.js 18+ (fallback only) · Python 3.10+ · Surge ≥ 5.23"
 ---
 
 <!--

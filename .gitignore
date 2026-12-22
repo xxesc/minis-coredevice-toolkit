@@ -22,3 +22,6 @@ rp_pairing_file.plist
 
 # cdtk-channel-check 的个人配置，含服务器地址
 tools/cdtk-channel-check.local.json
+
+# Rust relay build artifacts
+src/rust/cdtk-relay/target/

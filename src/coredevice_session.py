@@ -351,6 +351,18 @@ def get_node_proxy_script():
         "或设置 CDTK_NODE_PROXY=/path/to/tls_psk_proxy.js。"
     )
 
+def get_relay_command(host, port, sock_path):
+    """返回 TLS-PSK 桥的启动命令：优先 Rust 版 cdtk-relay（无 Node 依赖，常驻 ~10MB），
+    找不到时回退到 Node 版 tls_psk_proxy.js。"""
+    env_bin = os.environ.get("CDTK_RELAY_BIN")
+    candidates = [env_bin] if env_bin else []
+    candidates += [str(SCRIPT_DIR / "cdtk-relay"), "/usr/local/bin/cdtk-relay"]
+    for c in candidates:
+        if c and os.path.isfile(c) and os.access(c, os.X_OK):
+            return [c, host, str(port), sock_path]
+    proxy_script = get_node_proxy_script()
+    return ["node", proxy_script, host, str(port), sock_path]
+
 def find_pairing_file():
     env_p = os.environ.get("CDTK_PAIRING_FILE")
     if env_p:
@@ -707,12 +719,11 @@ class CoreDeviceSession:
                 raise TimeoutError(msg) from last_err
             raise ConnectionError(msg) from last_err
 
-        proxy_script = get_node_proxy_script()
-        
         # 安全加固：创建 0700 权限的隔离专属临时目录
         self.tmp_dir = tempfile.mkdtemp(prefix="cdtk_")
         os.chmod(self.tmp_dir, 0o700)
         self.sock_path = os.path.join(self.tmp_dir, "relay.sock")
+        relay_cmd = get_relay_command(HOST, port, self.sock_path)
         try:  # 供 cdtk-doctor 判活用：清理时绝不碰仍在运行的会话
             with open(os.path.join(self.tmp_dir, "pid"), "w") as f:
                 f.write(str(os.getpid()))
@@ -723,7 +734,7 @@ class CoreDeviceSession:
             # 安全加固：PSK 绝不通过 argv 传递 (ps 可见)，改由 stdin 安全管道直接输入
             # 采用二进制管道 + 非阻塞分块读取，根治阻塞式同步 IO 死锁隐患
             self.node_proc = subprocess.Popen(
-                ["node", proxy_script, HOST, str(port), self.sock_path],
+                relay_cmd,
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
@@ -733,7 +744,7 @@ class CoreDeviceSession:
                 self.node_proc.stdin.write((psk.hex() + "\n").encode())
                 self.node_proc.stdin.flush()
             except Exception as e:
-                raise RuntimeError(f"向 Node.js 代理发送握手凭据失败: {e}")
+                raise RuntimeError(f"向 TLS-PSK 桥接进程发送握手凭据失败: {e}")
 
             # 健壮性：带 10 秒超时判定，杜绝无限阻塞死锁 (异步安全非阻塞读取)
             await self._wait_node_ready(timeout=10.0)
@@ -928,11 +939,11 @@ class CoreDeviceSession:
                 # 进程已提前退出，收集剩余 stderr
                 on_stderr()
                 err_msg = self._node_stderr_buf.decode(errors="replace").strip()
-                raise RuntimeError(f"Node.js TLS PSK 桥接进程异常退出 (exit code {self.node_proc.returncode}): {err_msg}")
+                raise RuntimeError(f"TLS-PSK 桥接进程异常退出 (exit code {self.node_proc.returncode}): {err_msg}")
 
             remaining = timeout - (time.monotonic() - start_time)
             if remaining <= 0:
-                raise TimeoutError(f"等待 Node.js TLS PSK 桥接就绪超时 ({timeout}s)")
+                raise TimeoutError(f"等待 TLS-PSK 桥接就绪超时 ({timeout}s)")
 
             try:
                 await asyncio.wait_for(ready_event.wait(), timeout=min(remaining, 0.2))

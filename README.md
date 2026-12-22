@@ -16,12 +16,12 @@ Drive iOS CoreDevice (RSD) services from a shell **on the iPhone itself**: insta
 
 ## How it works
 
-`cdtk-*` reads the key from the pairing record → starts a Node.js TLS-PSK relay → connects to `10.7.0.1:<rsd_port>` over the `pmd-pytcp` userspace stack → RSD handshake → RemoteXPC calls → tunnel torn down on exit.
+`cdtk-*` reads the key from the pairing record → starts a TLS-PSK relay (Rust `cdtk-relay` preferred, Node.js script as fallback) → connects to `10.7.0.1:<rsd_port>` over the `pmd-pytcp` userspace stack → RSD handshake → RemoteXPC calls → tunnel torn down on exit.
 
 ```text
 Minis (iSH)                   loopback                    iOS kernel
 cdtk-* ── coredevice_session ──► 10.7.0.1:49xxx ──► remoted ──► RSD services
-        └ Node TLS-PSK relay + pytcp userspace stack
+        └ TLS-PSK relay (Rust cdtk-relay, Node fallback) + pytcp userspace stack
 ```
 
 ## Install

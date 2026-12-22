@@ -16,12 +16,12 @@
 
 ## 原理
 
-`cdtk-*` 从配对记录取密钥 → 起 Node.js TLS-PSK 桥接 → 在 `pmd-pytcp` 用户态协议栈上连 `10.7.0.1:<rsd_port>` → RSD 握手 → RemoteXPC 调服务 → 命令结束即拆隧道。
+`cdtk-*` 从配对记录取密钥 → 起 TLS-PSK 桥接（优先 Rust 版 `cdtk-relay`，没有则回退 Node.js 脚本） → 在 `pmd-pytcp` 用户态协议栈上连 `10.7.0.1:<rsd_port>` → RSD 握手 → RemoteXPC 调服务 → 命令结束即拆隧道。
 
 ```text
 Minis (iSH)                   loopback                    iOS kernel
 cdtk-* ── coredevice_session ──► 10.7.0.1:49xxx ──► remoted ──► RSD services
-        └ Node TLS-PSK relay + pytcp userspace stack
+        └ TLS-PSK relay (Rust cdtk-relay, Node fallback) + pytcp userspace stack
 ```
 
 ## 安装

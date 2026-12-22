@@ -1,0 +1,15 @@
+[package]
+name = "cdtk-relay"
+version = "0.1.0"
+edition = "2021"
+description = "TLS-PSK relay bridge for CDTK (replaces tls_psk_proxy.js, no Node.js required)"
+
+[dependencies]
+openssl = "0.10"
+libc = "0.2"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+panic = "abort"

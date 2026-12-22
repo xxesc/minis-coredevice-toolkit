@@ -102,17 +102,20 @@ class Doctor:
                 print(f"  {FAIL} {msg}")
                 self.errors.append((f"Missing Python module {mod}" if not is_zh else f"缺少 Python 模块 {mod}", fix))
 
-        # Check tls_psk_proxy.js
+        # Check TLS-PSK bridge (Rust cdtk-relay preferred, Node.js fallback)
         try:
-            from coredevice_session import get_node_proxy_script
-            js_path = get_node_proxy_script()
-            msg_js = f"TLS-PSK Proxy Script is ready: {js_path}" if not is_zh else f"TLS-PSK 桥接脚本已就绪: {js_path}"
+            from coredevice_session import get_relay_command
+            _cmd = get_relay_command("127.0.0.1", 1, "/tmp/_cdtk_probe.sock")
+            if _cmd and _cmd[0] != "node":
+                msg_js = f"TLS-PSK Relay (Rust) is ready: {_cmd[0]}" if not is_zh else f"TLS-PSK 桥接 (Rust cdtk-relay) 已就绪: {_cmd[0]}"
+            else:
+                msg_js = f"TLS-PSK Proxy Script (Node.js) is ready: {_cmd[1]}" if not is_zh else f"TLS-PSK 桥接脚本 (Node.js) 已就绪: {_cmd[1]}"
             print(f"  {PASS} {msg_js}")
         except Exception as e:
-            err_js = f"TLS-PSK Proxy Script missing: {e}" if not is_zh else f"TLS-PSK 桥接脚本缺失: {e}"
+            err_js = f"TLS-PSK bridge missing: {e}" if not is_zh else f"TLS-PSK 桥接缺失: {e}"
             print(f"  {FAIL} {err_js}")
             self.errors.append((
-                "Missing tls_psk_proxy.js" if not is_zh else "缺少 tls_psk_proxy.js 桥接脚本",
+                "Missing TLS-PSK bridge (cdtk-relay / tls_psk_proxy.js)" if not is_zh else "缺少 TLS-PSK 桥接（cdtk-relay 或 tls_psk_proxy.js）",
                 "sh src/setup.sh (reinstall to site-packages)" if not is_zh else "重新执行 src/setup.sh 安装到 site-packages"
             ))
 
