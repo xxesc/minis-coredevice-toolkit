@@ -66,4 +66,4 @@ Gated: `cdtk-install uninstall`, `cdtk-fs app rm` / `media rm`, `cdtk-proc signa
 
 ## Docs
 
-[Pairing](references/PAIRING_GUIDE.md) · [Loopback](references/SURGE_LOOPBACK.md) · [WireGuard relay](references/WIREGUARD_RELAY.md) · [Troubleshooting](references/TROUBLESHOOTING.md) · [Skill example](SKILL.example.md)
+[Pairing](references/PAIRING_GUIDE.md) · [Loopback](references/SURGE_LOOPBACK.md) · [WireGuard relay](references/WIREGUARD_RELAY.md) · [Troubleshooting](references/TROUBLESHOOTING.md) · [Skill example](SKILL.example.md) · [5G hold test (zh)](references/CELLULAR_HOLD_TEST_zh.md)

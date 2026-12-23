@@ -2,7 +2,7 @@
 name: coredevice-toolkit
 description: "iOS 免电脑免越狱的 CoreDevice RSD 工具链（CDTK）：本地回环 + TLS-PSK 桥接 + 用户态协议栈，在 iPhone 单机内建开发者隧道。用于侧载装/卸 IPA、硬件级点按、读写沙盒、描述文件、主屏、进程豁免、崩溃与电池诊断。"
 triggers: "cdtk,CoreDevice,侧载,装IPA,自签,沙盒,崩溃,描述文件,电池"
-compatibility: "iOS 27.3 (实测) · iSH/Alpine aarch64 · Node.js 18+ (fallback only) · Python 3.10+ · Surge ≥ 5.23"
+compatibility: "iOS 27.2.1 (实测) · iSH/Alpine aarch64 · Node.js 18+ (fallback only) · Python 3.10+ · Surge ≥ 5.23"
 ---
 
 <!--
@@ -55,8 +55,8 @@ cdtk-crash latest -s                 # 解析最新崩溃并把 .ips 存到 work
 cdtk-springboard backup layout.plist # 改主屏前先备份
 ```
 
-破坏性命令（`install` / `uninstall` / `profile install|remove` / `proc signal` / `springboard apply`）必须加 `-y`。
-`cdtk-ctrl tap|swipe|launch` 没有 `-y` 门，执行前要确认坐标与界面。
+不可逆操作在未设置 `CDTK_CONFIRM=yes` 时以 exit 9 拒绝执行：`cdtk-install uninstall`、`cdtk-fs app/media rm`、`cdtk-proc signal kill|term`、`cdtk-springboard apply`（见 `src/cdtk_guard.py`）。
+`cdtk-install install` / `uninstall` 还需带 `-y`；`cdtk-ctrl tap|swipe|launch` 没有确认门，执行前要确认坐标与界面。
 
 ## 注意
 
