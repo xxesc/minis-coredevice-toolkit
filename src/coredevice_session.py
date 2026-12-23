@@ -387,13 +387,15 @@ def get_node_proxy_script():
 
 def get_relay_command(host, port, sock_path):
     """返回 TLS-PSK 桥的启动命令：优先 Rust 版 cdtk-relay（无 Node 依赖，常驻 ~10MB），
-    找不到时回退到 Node 版 tls_psk_proxy.js。"""
-    env_bin = os.environ.get("CDTK_RELAY_BIN")
-    candidates = [env_bin] if env_bin else []
-    candidates += [str(SCRIPT_DIR / "cdtk-relay"), "/usr/local/bin/cdtk-relay"]
-    for c in candidates:
-        if c and os.path.isfile(c) and os.access(c, os.X_OK):
-            return [c, host, str(port), sock_path]
+    找不到时回退到 Node 版 tls_psk_proxy.js。
+    设 CDTK_RELAY=node 可强制走 Node 版（对比测试用）。"""
+    if os.environ.get("CDTK_RELAY", "").lower() != "node":
+        env_bin = os.environ.get("CDTK_RELAY_BIN")
+        candidates = [env_bin] if env_bin else []
+        candidates += [str(SCRIPT_DIR / "cdtk-relay"), "/usr/local/bin/cdtk-relay"]
+        for c in candidates:
+            if c and os.path.isfile(c) and os.access(c, os.X_OK):
+                return [c, host, str(port), sock_path]
     proxy_script = get_node_proxy_script()
     return ["node", proxy_script, host, str(port), sock_path]
 

@@ -81,9 +81,16 @@ class Doctor:
                 print(f"  {WARN} {lbl}: {node_path}（执行 node -v 失败: {e}）")
                 self.warnings.append((lbl, f"node -v failed: {e}"))
         else:
-            err = "Node.js runtime not found (required for TLS-PSK relay)" if not is_zh else "未检测到 Node.js 运行时 (TLS-PSK 桥接必需)"
-            print(f"  {FAIL} {err}")
-            self.errors.append(("Missing Node.js runtime" if not is_zh else "缺少 Node.js 运行时", "apk add nodejs"))
+            # Node 只是回退：Rust 版 cdtk-relay 在场时缺 Node 不算错误
+            relay_bin = os.environ.get("CDTK_RELAY_BIN") or shutil.which("cdtk-relay") or (
+                "/usr/local/bin/cdtk-relay" if os.access("/usr/local/bin/cdtk-relay", os.X_OK) else None)
+            if relay_bin:
+                lbl = "Node.js Runtime (optional, Rust relay present)" if not is_zh else "Node.js 运行时（可选，已有 Rust 桥）"
+                print(f"  {PASS} {lbl}: not installed, using {relay_bin}")
+            else:
+                err = "Node.js runtime not found (required for TLS-PSK relay fallback)" if not is_zh else "未检测到 Node.js 运行时 (TLS-PSK 桥接回退必需)"
+                print(f"  {FAIL} {err}")
+                self.errors.append(("Missing Node.js runtime" if not is_zh else "缺少 Node.js 运行时", "apk add nodejs，或构建 Rust 版 cdtk-relay（见 src/rust/cdtk-relay/README.md）"))
 
         # Python3
         py_ver = sys.version.split()[0]

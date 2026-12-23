@@ -1,0 +1,13 @@
+# Optional: only needed to run pymobiledevice3's own CLI / web UI.
+# cdtk imports pymobiledevice3 as a library and does not need these;
+# they were removed from requirements.txt to cut install size and
+# import time on iSH. Install manually if you want the pmd CLI:
+#   pip install -r requirements-optional.txt
+asgiwebdav
+daemonize
+fastapi>=0.93.0
+pygments
+rich>=13.0.0
+typer>=0.25
+typer-injector>=0.3.0
+uvicorn>=0.15.0
