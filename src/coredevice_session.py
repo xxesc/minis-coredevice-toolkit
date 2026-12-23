@@ -385,17 +385,33 @@ def get_node_proxy_script():
         "或设置 CDTK_NODE_PROXY=/path/to/tls_psk_proxy.js。"
     )
 
+def find_relay_bin():
+    """定位 Rust 版 cdtk-relay 二进制，找不到返回 None。
+
+    查找顺序：$CDTK_RELAY_BIN、与本模块同目录、/usr/local/bin。
+    每个候选都必须存在且可执行才算数（不查 PATH，避免 doctor 与
+    实际启动路径不一致）。cdtk-doctor 与 get_relay_command 共用此函数。
+    """
+    env_bin = os.environ.get("CDTK_RELAY_BIN")
+    candidates = [env_bin] if env_bin else []
+    candidates += [str(SCRIPT_DIR / "cdtk-relay"), "/usr/local/bin/cdtk-relay"]
+    for c in candidates:
+        if c and os.path.isfile(c) and os.access(c, os.X_OK):
+            return c
+    return None
+
+def relay_forced_node():
+    """CDTK_RELAY=node 时强制走 Node 版桥（对比测试用）。"""
+    return os.environ.get("CDTK_RELAY", "").lower() == "node"
+
 def get_relay_command(host, port, sock_path):
     """返回 TLS-PSK 桥的启动命令：优先 Rust 版 cdtk-relay（无 Node 依赖，常驻 ~10MB），
     找不到时回退到 Node 版 tls_psk_proxy.js。
     设 CDTK_RELAY=node 可强制走 Node 版（对比测试用）。"""
-    if os.environ.get("CDTK_RELAY", "").lower() != "node":
-        env_bin = os.environ.get("CDTK_RELAY_BIN")
-        candidates = [env_bin] if env_bin else []
-        candidates += [str(SCRIPT_DIR / "cdtk-relay"), "/usr/local/bin/cdtk-relay"]
-        for c in candidates:
-            if c and os.path.isfile(c) and os.access(c, os.X_OK):
-                return [c, host, str(port), sock_path]
+    if not relay_forced_node():
+        relay_bin = find_relay_bin()
+        if relay_bin:
+            return [relay_bin, host, str(port), sock_path]
     proxy_script = get_node_proxy_script()
     return ["node", proxy_script, host, str(port), sock_path]
 

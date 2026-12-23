@@ -81,9 +81,17 @@ class Doctor:
                 print(f"  {WARN} {lbl}: {node_path}（执行 node -v 失败: {e}）")
                 self.warnings.append((lbl, f"node -v failed: {e}"))
         else:
-            # Node 只是回退：Rust 版 cdtk-relay 在场时缺 Node 不算错误
-            relay_bin = os.environ.get("CDTK_RELAY_BIN") or shutil.which("cdtk-relay") or (
-                "/usr/local/bin/cdtk-relay" if os.access("/usr/local/bin/cdtk-relay", os.X_OK) else None)
+            # Node 只是回退：Rust 版 cdtk-relay 在场时缺 Node 不算错误。
+            # 与 coredevice_session.get_relay_command 共用 find_relay_bin，
+            # 保证检测路径与实际启动路径一致；CDTK_RELAY=node 强制 Node
+            # 模式下 Rust 桥不算数，缺 Node 就是 FAIL。
+            relay_bin = None
+            try:
+                from coredevice_session import find_relay_bin, relay_forced_node
+                if not relay_forced_node():
+                    relay_bin = find_relay_bin()
+            except Exception:
+                relay_bin = None
             if relay_bin:
                 lbl = "Node.js Runtime (optional, Rust relay present)" if not is_zh else "Node.js 运行时（可选，已有 Rust 桥）"
                 print(f"  {PASS} {lbl}: not installed, using {relay_bin}")
@@ -129,6 +137,11 @@ class Doctor:
         try:
             from coredevice_session import get_relay_command
             _cmd = get_relay_command("127.0.0.1", 1, "/tmp/_cdtk_probe.sock")
+            if _cmd and _cmd[0] == "node" and not shutil.which("node"):
+                raise FileNotFoundError(
+                    "relay resolves to Node.js but node is not installed"
+                    " (CDTK_RELAY=node forces the Node bridge)" if not is_zh else
+                    "桥接解析为 Node.js 版但未安装 node（CDTK_RELAY=node 强制走 Node 桥）")
             if _cmd and _cmd[0] != "node":
                 msg_js = f"TLS-PSK Relay (Rust) is ready: {_cmd[0]}" if not is_zh else f"TLS-PSK 桥接 (Rust cdtk-relay) 已就绪: {_cmd[0]}"
             else:
