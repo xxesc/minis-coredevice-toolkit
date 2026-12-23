@@ -7,6 +7,19 @@ Drive iOS CoreDevice (RSD) services from a shell **on the iPhone itself**: insta
 
 **English | [中文](README_zh.md)**
 
+## Rust rewrite (recommended: low-memory single binary)
+
+`rust/` is a complete Rust rewrite for a memory-constrained iPhone-local iSH environment: no Python, Node.js, `pymobiledevice3`, `pmd-pytcp`, or `cdtk-relay` required. One ~2 MB multi-call binary `cdtk` provides all 11 original `cdtk-*` commands, with in-process RPPairing pair-verify, TLS 1.2 PSK, an smoltcp userspace IPv6 TCP stack, RemoteXPC/RSD, and the daemon (idle daemon VmRSS ~5 MB on Linux x86_64 release).
+
+```bash
+cd rust
+sh setup.sh
+```
+
+The script installs missing Alpine packages (`cargo openssl-dev pkgconf build-base`), runs `cargo build --release -j 1` (opt-level=z + LTO + strip), and installs `/usr/local/bin/cdtk` plus `cdtk-*` symlinks. Requires Rust >= 1.88; see [rust/README.md](rust/README.md) for details.
+
+The original Python instructions below are kept and still work.
+
 ## Scope
 
 - No root, no system partitions — only the services RSD exposes.

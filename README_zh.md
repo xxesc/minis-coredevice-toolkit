@@ -7,6 +7,19 @@
 
 **[English](README.md) | 中文**
 
+## Rust 重写版（推荐：低内存单二进制）
+
+`rust/` 是完整的 Rust 重写，面向 iPhone 本机 iSH 的低内存环境：不再依赖 Python、Node.js、`pymobiledevice3`、`pmd-pytcp` 或 `cdtk-relay`，单个约 2 MB 的 `cdtk` 多调用二进制提供原版全部 11 个 `cdtk-*` 命令，进程内自带 RPPairing pair-verify、TLS 1.2 PSK、smoltcp 用户态 IPv6 TCP、RemoteXPC/RSD 与 daemon（Linux x86_64 release 实测 daemon 空闲 VmRSS 约 5 MB）。
+
+```bash
+cd rust
+sh setup.sh
+```
+
+脚本按需 `apk add cargo openssl-dev pkgconf build-base`，执行 `cargo build --release -j 1`（opt-level=z + LTO + strip），并安装 `/usr/local/bin/cdtk` 与 `cdtk-*` 符号链接。需要 Rust ≥ 1.88，详见 [rust/README.md](rust/README.md)。
+
+下文保留原 Python 版说明（仍可使用）。
+
 ## 边界
 
 - 不是越狱：没有 root，不动系统分区，只调用 RSD 暴露的服务。
