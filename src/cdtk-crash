@@ -5,6 +5,8 @@ cdtk-crash: 原生系统崩溃与闪退日志透视器 (Crash Reports Analyzer)
 基于 CoreDevice RSD + com.apple.crashreportcopymobile 协议
 """
 
+from __future__ import annotations  # 类型注解里的 CrashReportsManager 是延迟导入的，不能在 def 时求值
+
 # cdtk-daemon：如果守护进程在跑，把这次调用交给它（省掉每条命令 10–20s 的导入 + 3s 握手）。
 import os as _os, sys as _sys
 try:
