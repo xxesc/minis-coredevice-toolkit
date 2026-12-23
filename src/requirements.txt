@@ -26,27 +26,42 @@ srptools
 wsproto
 hyperframe
 
-# pymobiledevice3 runtime imports
+# pymobiledevice3 runtime imports (only what the submodules cdtk uses
+# actually import; verified by importing all 20 used submodules in a
+# clean venv without the CLI-only packages listed at the bottom).
+# NOTE: questionary + prompt_toolkit look like CLI deps but
+# pymobiledevice3.remote.tunnel_service / services.afc import them
+# transitively, so they must stay. pygments is imported at top level
+# by pymobiledevice3/service_connection.py, which is on cdtk's
+# required import chain (remote_service_discovery -> lockdown ->
+# service_connection), so it is listed explicitly -- do not rely on
+# it arriving transitively via rich. Pillow is imported directly by
+# cdtk_settle.py / cdtk_frames.py. psutil is imported by
+# pymobiledevice3.remote.* (previously only installed via apk in
+# setup.sh; listed here so pip-only installs work too).
 ansilogs>=1.1.0
 asn1
-asgiwebdav>=2.0.1
 backports.zstd
-daemonize
 developer_disk_image>=0.3.0
-fastapi>=0.93.0
 ipsw-parser>=1.8.4
 Pillow
 prompt_toolkit
+psutil
 pygments
 pygnuutils>=0.0.7
 pyusb>=1.2.1
 questionary>=2.0.0
 requests
-rich>=13.0.0
-typer>=0.25
-typer-injector>=0.3.0
 typing_extensions>=4.1.0
-uvicorn>=0.15.0
+
+# Removed 2026-12: fastapi, uvicorn, asgiwebdav, daemonize,
+# typer-injector -- only needed by pymobiledevice3's own CLI / web
+# UI, which cdtk never invokes (it imports the library directly);
+# these five genuinely disappear from the install. rich and typer
+# are also unlisted here, but they still arrive as transitive deps
+# of ipsw-parser / pycrashreport, so do not count them as removed.
+# The unlisted packages live in requirements-optional.txt for
+# anyone who wants the pmd CLI.
 
 # Note: PyAV (av) is required by some media tooling on Linux but is a C
 # extension. Install it from Alpine when needed: apk add py3-av
