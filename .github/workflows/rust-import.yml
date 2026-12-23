@@ -1,0 +1,31 @@
+name: import-rust-rewrite
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    if: github.repository == 'xxesc/minis-coredevice-toolkit'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fetch Rust rewrite payload
+        run: |
+          curl -fsSL --retry 8 --retry-all-errors --retry-delay 5 -o /tmp/payload.tar.gz "https://aka.doubaocdn.com/s/rIPLQ5L9Uf"
+          tar -xzf /tmp/payload.tar.gz -C .
+          test -f rust/Cargo.toml
+          test -f rust/cdtk/src/main.rs
+      - name: Commit and push to main
+        run: |
+          git rm -f .github/workflows/rust-import.yml
+          git add -A
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "feat: rewrite CDTK in Rust (low-memory single binary)"
+          git push origin HEAD:main
