@@ -28,7 +28,7 @@ SOCK_DIR = os.environ.get("CDTK_DAEMON_DIR", "/tmp/cdtk-daemon")
 SOCK_PATH = os.path.join(SOCK_DIR, "daemon.sock")
 PID_PATH = os.path.join(SOCK_DIR, "daemon.pid")
 LOG_PATH = os.path.join(SOCK_DIR, "daemon.log")
-IDLE_TIMEOUT = float(os.environ.get("CDTK_DAEMON_IDLE", "300"))   # 空闲多少秒后退出
+IDLE_TIMEOUT = float(os.environ.get("CDTK_DAEMON_IDLE", "3600"))   # 空闲多少秒后退出（默认 1 小时）
 
 def _log(msg):
     """守护进程自身的日志（写文件，不受命令的 stdout/stderr 重定向影响）。"""
