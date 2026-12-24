@@ -5,7 +5,7 @@ connection to the phone's passthrough session, same port.
     cdtk-*  -->  10.7.0.1:<port> (this relay)  -->  TARGET_HOST:<port>  -->  iOS remoted
 
 Upstream connections are made from UPSTREAM_HOST with the client's source port; this
-is the form that was verified (see references/WIREGUARD_RELAY.md).
+is the form that was verified.
 
 Ports: 49152 (the RPPairing listener) and 62078-65535 (the listener ports RSD hands
 out at run time). Each port is one listening socket, so the service unit raises

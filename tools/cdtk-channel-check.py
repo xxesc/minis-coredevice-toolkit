@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """检查并修复 CDTK 透传通道的三处地址配置，然后逐项验证。
 
-CDTK 的透传通道（见 references/WIREGUARD_RELAY.md）使用一个固定的隧道地址（默认 10.77.0.3），
+CDTK 的透传通道使用一个固定的隧道地址（默认 10.77.0.3），
 写在三处：
 
     Surge 当前配置里透传会话那个 WireGuard 段的 self-ip

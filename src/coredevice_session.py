@@ -547,7 +547,7 @@ def load_pairing(pairing_path=None, isolate=True):
             f"配对文件 {target} 格式不合规，缺少必需字段 (identifier / private_key / public_key)。\n"
             "说明：iOS 远程配对握手必须提供配对身份标识符 (identifier)。\n"
             "若该文件通过电脑端 pymobiledevice3 生成，可能缺少 identifier。\n"
-            "推荐在 iOS 端使用 StikPair 导出合规配对文件（详见 references/PAIRING_GUIDE.md）。"
+            "推荐在 iOS 端使用 StikPair 导出合规配对文件。"
         )
 
     return {
@@ -781,7 +781,6 @@ class CoreDeviceSession:
                     "'/root/.cdtk/pairing/pairingFile.plist','rb'))['identifier'])\"\n"
                     "  ④ cdtk-doctor 第 6 步复查。\n"
                     "注意：这不是回环问题，重插 USB 与重启手机都不会有用。\n"
-                    "详见 references/PAIRING_GUIDE_zh.md 的「配对记录什么时候会失效」。"
                 )
                 await self._release_lock()
                 raise ConnectionError(msg) from last_err
