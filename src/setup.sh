@@ -112,8 +112,12 @@ RELAY_SRC="$SCRIPT_DIR/rust/cdtk-relay"
 if [ -x "$SCRIPT_DIR/cdtk-relay" ]; then
   install -m 755 "$SCRIPT_DIR/cdtk-relay" /usr/local/bin/cdtk-relay
   echo "✅ 已安装 Rust TLS-PSK 桥: /usr/local/bin/cdtk-relay"
+elif [ -x /usr/local/bin/cdtk-relay ] && [ -d "$RELAY_SRC" ] && \
+     [ -z "$(find "$RELAY_SRC/src" "$RELAY_SRC/Cargo.toml" -newer /usr/local/bin/cdtk-relay 2>/dev/null)" ]; then
+  # 已装且源码没更新：重跑 setup.sh 不再白等一次 15–20 分钟的编译
+  echo "✅ Rust TLS-PSK 桥已是最新，跳过编译: /usr/local/bin/cdtk-relay"
 elif [ -d "$RELAY_SRC" ] && command -v cargo >/dev/null 2>&1; then
-  echo "⚙️  构建 Rust TLS-PSK 桥 (cargo build --release -j 1, 首次需数分钟)..."
+  echo "⚙️  构建 Rust TLS-PSK 桥 (cargo build --release -j 1，首次约 15–20 分钟，可 Ctrl-C 跳过改用 Node 回退)..."
   (cd "$RELAY_SRC" && cargo build --release -j 1) && \
     install -m 755 "$RELAY_SRC/target/release/cdtk-relay" /usr/local/bin/cdtk-relay && \
     echo "✅ 已安装 Rust TLS-PSK 桥: /usr/local/bin/cdtk-relay"

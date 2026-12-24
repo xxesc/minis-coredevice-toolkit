@@ -119,6 +119,15 @@ def proxy_if_running(tool):
     if any(a in ("-h", "--help") for a in argv):
         return
 
+    # 安全闸门必须在客户端先过：守护进程是独立进程，看不到这次命令的
+    # CDTK_CONFIRM 环境变量；不在这里拦，daemon 路径会把不可逆命令放过去。
+    try:
+        from cdtk_guard import enforce as _guard_enforce
+    except ImportError:
+        _guard_enforce = None
+    if _guard_enforce is not None:
+        _guard_enforce(tool, list(argv))
+
     if tool == "cdtk-doctor":
         # 体检会自己开一条裸 RSD 会话（pair-verify + createListener），
         # 那会把守护进程持有的隧道顶掉 —— 明确提示，不要静默互踩。

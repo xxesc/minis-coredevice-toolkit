@@ -51,8 +51,10 @@ def is_dangerous(script, argv):
     if not rules:
         return False
     if script == "cdtk-proc" and len(argv) >= 3 and argv[0] == "signal":
-        sig = argv[2].lstrip("-").lower()
-        return f"signal:{sig}" in rules or sig in SIGNAL_ALIASES
+        # cdtk-proc 容忍 `signal <signal> <target>` 反序写法（normalize_signal_args），
+        # guard 必须两种顺序都认，否则反序 + -y 就能绕过 CDTK_CONFIRM 闸门。
+        toks = (argv[1].lstrip("-").lower(), argv[2].lstrip("-").lower())
+        return any(f"signal:{t}" in rules or t in SIGNAL_ALIASES for t in toks)
     if script == "cdtk-fs":
         return len(argv) >= 2 and argv[1] == "rm"
     return bool(argv) and argv[0] in rules
