@@ -2,7 +2,7 @@
 
 **中文 | [English](WIREGUARD_RELAY.md)**
 
-Surge 的手册把 `[IP Rewrite]` 的 `reflect` 动作标为从 iOS 6.2.0+、Mac 6.13.0+ 起移除（见 [Surge 回环配置](SURGE_LOOPBACK_zh.md)）。这条路线不使用 `reflect`：手机上仍然只开 Surge，由 Surge 内置的 WireGuard 把发往 `10.7.0.1` 的连接送到一台自己管理的中继服务器，服务器再把连接送回手机上的 iOS `remoted`。手机上不需要另装 WireGuard App。
+Surge 的手册把 `[IP Rewrite]` 的 `reflect` 动作标为从 iOS 6.2.0+、Mac 6.13.0+ 起移除。这条路线不使用 `reflect`：手机上仍然只开 Surge，由 Surge 内置的 WireGuard 把发往 `10.7.0.1` 的连接送到一台自己管理的中继服务器，服务器再把连接送回手机上的 iOS `remoted`。手机上不需要另装 WireGuard App。
 
 这条路线在一台 iPhone 14（iOS 27.2.1）上，用自报版本为 6.100.0（4056）的 Surge 验证通过。其他机型、系统版本和 Surge 版本没有测过。
 

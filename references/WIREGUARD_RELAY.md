@@ -2,7 +2,7 @@
 
 **English | [中文](WIREGUARD_RELAY_zh.md)**
 
-Surge's manual marks the `reflect` action of `[IP Rewrite]` as removed in iOS 6.2.0+ and Mac 6.13.0+ (see [Surge loopback setup](SURGE_LOOPBACK.md)). This path does not use `reflect`. Surge stays the only app involved on the phone: its built-in WireGuard carries connections to `10.7.0.1` to a relay server you administer, and the server sends each connection back to the phone's iOS `remoted`. No separate WireGuard app is needed.
+Surge's manual marks the `reflect` action of `[IP Rewrite]` as removed in iOS 6.2.0+ and Mac 6.13.0+. This path does not use `reflect`. Surge stays the only app involved on the phone: its built-in WireGuard carries connections to `10.7.0.1` to a relay server you administer, and the server sends each connection back to the phone's iOS `remoted`. No separate WireGuard app is needed.
 
 It was verified on one iPhone 14 (iOS 27.2.1) with the Surge build that reports itself as 6.100.0 (4056). Other devices, iOS versions and Surge versions were not tested.
 

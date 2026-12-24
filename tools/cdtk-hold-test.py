@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """cdtk-hold-test — 验证「Wi-Fi 下建立并保持的 cdtk-daemon 会话，切到 5G 后能否继续复用」。
 
-背景与完整测试步骤见 references/CELLULAR_HOLD_TEST_zh.md。
+背景：Wi-Fi 下建立并保持的 cdtk-daemon 会话，切到 5G 后能否继续复用（待验证）。
 
 用法（手机 iSH 里，Wi-Fi 在线时启动）:
     python3 tools/cdtk-hold-test.py

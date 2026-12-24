@@ -15,6 +15,6 @@ cdtk-doctor
 
 ## 文档
 
-[配对](references/PAIRING_GUIDE_zh.md) · [回环](references/SURGE_LOOPBACK_zh.md) · [WireGuard 中继](references/WIREGUARD_RELAY_zh.md) · [排障](references/TROUBLESHOOTING_zh.md) · [技能示例](SKILL.example.md) · [5G 保持测试](references/CELLULAR_HOLD_TEST_zh.md)
+[配对](references/PAIRING_GUIDE_zh.md) · [WireGuard 中继](references/WIREGUARD_RELAY_zh.md)
 
 实测 iPhone 14 / iOS 27.2.1，宿主 Minis 1.16。

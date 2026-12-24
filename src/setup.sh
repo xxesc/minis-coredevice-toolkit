@@ -144,7 +144,7 @@ done
 
 echo ""
 echo "✨ 安装完成。"
-echo "   1. 在 Surge 中启用 10.7.0.1 本地回环（见 references/SURGE_LOOPBACK_zh.md）"
+echo "   1. 打通 10.7.0.1 本地回环（见 references/WIREGUARD_RELAY_zh.md）"
 mkdir -p /root/.cdtk/pairing 2>/dev/null && chmod 700 /root/.cdtk/pairing 2>/dev/null
 echo "   2. 将 pairing record 放入 /root/.cdtk/pairing/（chmod 600；共享目录不推荐）"
 command -v apple-notification >/dev/null || echo "   ℹ️ cdtk-ctrl launch 的操作横幅通知需要 Minis 的 apple-notification，本机未找到（可选）"

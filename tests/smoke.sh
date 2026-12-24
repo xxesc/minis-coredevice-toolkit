@@ -24,8 +24,7 @@ done
 [ -n "$SRC" ] || { echo "smoke: FAIL (no src/ or scripts/ with cdtk-* tools)"; exit 1; }
 
 # 文档范围：README / SKILL.md，加上 references/ 下的详解文档。
-# 排障细节从 README 搬进了 references/TROUBLESHOOTING*.md，
-# 所以「文档里提到的东西代码里必须有」这类检查要跟着扩到 references。
+# 「文档里提到的东西代码里必须有」这类检查覆盖这些文件。
 DOCS=""
 for f in "$REPO/README.md" "$REPO/README_zh.md" "$REPO/SKILL.md"; do
     [ -f "$f" ] && DOCS="$DOCS $f"
@@ -156,15 +155,12 @@ repo, src = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
 docs = sys.argv[3].split()
 cds = (src / "coredevice_session.py").read_text(encoding="utf-8")
 sess = cds.split("class CoreDeviceSession", 1)[-1]
-doc_text = "".join(pathlib.Path(p).read_text(encoding="utf-8") for p in docs)
 checks = [
     ("lock: SessionLock defined",  "class SessionLock" in cds),
     ("lock: session_lock helper",  "def session_lock(" in cds),
     ("lock: taken in __aenter__",  "SessionLock()" in sess),
     ("lock: released in __aexit__", "self._release_lock()" in sess),
     ("lock: released on failure",  "_aenter_tunnel" in sess),
-    ("doc: CDTK_LOCK_TIMEOUT",     "CDTK_LOCK_TIMEOUT" in doc_text),
-    ("doc: source-address rule",   "source address" in doc_text or "源地址" in doc_text),
 ]
 bad = 0
 for name, ok in checks:
@@ -191,24 +187,6 @@ for name, ok in checks:
 sys.exit(bad)
 PY
 
-# 5. Q5 的归因不能退回旧说法：必须点明是 kill_existing 主动终止，且与 Q2 的并发互踢分开。
-#    Q5 正文现在活在 references/TROUBLESHOOTING*.md，README 只剩四节简介，
-#    所以按「全部文档」查：正确说法必须在某处，旧说法必须哪儿都没有。
-python3 - $DOCS <<'PYEOF' || fail=1
-import sys, pathlib
-docs = [pathlib.Path(p) for p in sys.argv[1:]]
-text = "".join(p.read_text(encoding="utf-8") for p in docs)
-checks = [
-    ("q5 cause: docs", "kill_existing" in text and "--no-kill" in text and "Q2" in text),
-    ("q5 no old wording (zh)", "对宿主自己调用会触发系统终止" not in text),
-    ("q5 no old wording (en)", "calling it on the host itself triggers the termination" not in text),
-]
-bad = 0
-for name, ok in checks:
-    print(name.ljust(58) + ("ok" if ok else "FAIL"))
-    bad = bad or (0 if ok else 1)
-sys.exit(bad)
-PYEOF
 
 [ "$fail" -eq 0 ] && echo "smoke: PASS" || echo "smoke: FAIL"
 exit "$fail"

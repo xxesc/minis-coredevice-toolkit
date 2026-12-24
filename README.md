@@ -15,6 +15,6 @@ cdtk-doctor
 
 ## Docs
 
-[Pairing](references/PAIRING_GUIDE.md) · [Loopback](references/SURGE_LOOPBACK.md) · [WireGuard relay](references/WIREGUARD_RELAY.md) · [Troubleshooting](references/TROUBLESHOOTING.md) · [Skill example](SKILL.example.md) · [5G hold test](references/CELLULAR_HOLD_TEST_zh.md)
+[Pairing](references/PAIRING_GUIDE.md) · [WireGuard relay](references/WIREGUARD_RELAY.md)
 
 Verified on iPhone 14 / iOS 27.2.1, host Minis 1.16.

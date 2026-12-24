@@ -25,7 +25,6 @@ REPO = Path(os.environ.get('CDTK_REPO', '/root/cdtk'))
 SRC = REPO / 'src'
 TESTS = REPO / 'tests' / 'smoke.sh'
 SKILL = Path('/var/minis/skills/coredevice-toolkit/SKILL.md')
-EXAMPLE = REPO / 'SKILL.example.md'
 BINDIR = Path('/usr/local/bin')
 SKILL_SCRIPTS = SKILL.parent / 'scripts'
 
@@ -92,7 +91,7 @@ def relink():
 
 def left_refs(name):
     hits = []
-    paths = [SKILL, EXAMPLE] + sorted((REPO / 'references').glob('*.md'))
+    paths = [SKILL] + sorted((REPO / 'references').glob('*.md'))
     for p in paths:
         if not p.exists():
             continue
@@ -196,14 +195,6 @@ def cmd_rm(args):
                 print('  SKILL.md 删节 + 重编号')
             else:
                 print('  SKILL.md 无该节')
-
-        if EXAMPLE.exists():
-            s = EXAMPLE.read_text(encoding='utf-8')
-            s2 = '\n'.join(l for l in s.splitlines() if '`%s`' % name not in l)
-            if s2 != s:
-                if not dry:
-                    EXAMPLE.write_text(s2 + '\n', encoding='utf-8')
-                print('  SKILL.example.md 去引用')
 
         link = BINDIR / name
         if link.exists() or link.is_symlink():
