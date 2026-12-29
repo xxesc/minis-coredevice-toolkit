@@ -5,10 +5,9 @@ cdtk-install: iOS 极客侧载与安装中枢 (基于 CoreDevice RSD & installat
 """
 
 # cdtk-daemon：如果守护进程在跑，把这次调用交给它（省掉每条命令 10–20s 的导入 + 3s 握手）。
-import os as _os, sys as _sys
 try:
-    import cdtk_daemon_client as _cdc
-    _cdc.proxy_if_running(_os.path.basename(_sys.argv[0]) or "cdtk")
+    import cdtk_boot
+    cdtk_boot.proxy_to_daemon()
 except Exception:
     pass
 
@@ -38,11 +37,8 @@ _LAZY_IMPORTS = {
 
 def _load_imports():
     """真正执行命令前把重依赖导进来（--help / 参数错误不会走到这里）。"""
-    import importlib
-    g = globals()
-    for name, (mod_name, attr) in _LAZY_IMPORTS.items():
-        if name not in g:
-            g[name] = getattr(importlib.import_module(mod_name), attr)
+    import cdtk_boot
+    cdtk_boot.load_lazy(_LAZY_IMPORTS, globals())
 
 STREAM_THRESHOLD = 256 * 1024 * 1024   # 超过 256MB 走流式，避免整包进内存
 
@@ -461,45 +457,18 @@ def sign_ipa_rcodesign(src_ipa, dest_ipa, p12, prov, pwd, bundle_id=None, app_na
 
 
 def sign_ipa(src_ipa, dest_ipa, p12, prov, pwd, bundle_id=None, app_name=None):
-    zsign_bin = "/usr/local/bin/zsign"
-    if not os.path.exists(zsign_bin):
-        which_z = subprocess.run(["which", "zsign"], stdout=subprocess.PIPE, text=True).stdout.strip()
-        zsign_bin = which_z or None
-    if not zsign_bin:
-        if _find_rcodesign():
-            print("ℹ️  未找到 zsign，自动回退到 rcodesign 签名后端")
-            sign_ipa_rcodesign(src_ipa, dest_ipa, p12, prov, pwd,
-                               bundle_id=bundle_id, app_name=app_name)
-            return
+    """签名入口：只有 rcodesign 一个后端。
+
+    以前这里还有一条 zsign 分支，但 Alpine 仓库没有 zsign 包（apk search -x zsign
+    返回空），本机也没装，那 40 行永远走不到，删掉只留一条路。
+    """
+    if not _find_rcodesign():
         raise RuntimeError(
-            "未找到签名器：请安装 zsign（apk add zsign）或 rcodesign\n"
-            "  rcodesign: https://github.com/indygreg/apple-platform-rs/releases"
+            "未找到签名器 rcodesign\n"
+            "  下载：https://github.com/indygreg/apple-platform-rs/releases"
         )
-
-    cmd = [
-        zsign_bin,
-        "-k", p12,
-        "-p", pwd,
-        "-m", prov,
-        "-o", dest_ipa
-    ]
-    if bundle_id:
-        cmd.extend(["-b", bundle_id])
-    if app_name:
-        cmd.extend(["-n", app_name])
-    cmd.append(src_ipa)
-
-    print(f"✍️  正在使用证书进行代码签名...")
-    if pwd:
-        print(
-            "⚠️  注意：zsign 只接受命令行密码，本机进程列表可能短暂看到该参数。",
-            file=sys.stderr,
-        )
-    res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-    if res.returncode != 0:
-        err = res.stderr or res.stdout
-        raise RuntimeError(f"zsign 签名失败: {err}")
-    print(f"✅ 签名成功！生成合规安装包: {os.path.basename(dest_ipa)}")
+    sign_ipa_rcodesign(src_ipa, dest_ipa, p12, prov, pwd,
+                       bundle_id=bundle_id, app_name=app_name)
 
 async def cmd_list(args):
     async with CoreDeviceSession() as sess:
@@ -765,21 +734,15 @@ def main():
 
 # --- cdtk-guard: irreversible operations must be confirmed ---
 try:
-    from cdtk_guard import enforce as _guard_enforce
+    import cdtk_boot
+    cdtk_boot.guard("cdtk-install")
 except ImportError:
     import os as _os, sys as _sys
     _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
     from cdtk_guard import enforce as _guard_enforce
-_guard_enforce("cdtk-install", sys.argv[1:])
+    _guard_enforce("cdtk-install", sys.argv[1:])
 # --- end cdtk-guard ---
 
 if __name__ == "__main__":
-    try:
-        main()
-    except SystemExit:
-        raise
-    except KeyboardInterrupt:
-        sys.exit(130)
-    except Exception as e:
-        print(f"❌ {e}", file=sys.stderr)
-        sys.exit(1)
+    import cdtk_boot
+    cdtk_boot.run(main)

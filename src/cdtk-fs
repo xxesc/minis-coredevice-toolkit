@@ -5,10 +5,9 @@ cdtk-fs: 基于 CoreDevice RSD 底层通道的 iOS 原生沙盒穿透与媒体�
 """
 
 # cdtk-daemon：如果守护进程在跑，把这次调用交给它（省掉每条命令 10–20s 的导入 + 3s 握手）。
-import os as _os, sys as _sys
 try:
-    import cdtk_daemon_client as _cdc
-    _cdc.proxy_if_running(_os.path.basename(_sys.argv[0]) or "cdtk")
+    import cdtk_boot
+    cdtk_boot.proxy_to_daemon()
 except Exception:
     pass
 
@@ -31,11 +30,8 @@ _LAZY_IMPORTS = {
 
 def _load_imports():
     """真正执行命令前把重依赖导进来（--help / 参数错误不会走到这里）。"""
-    import importlib
-    g = globals()
-    for name, (mod_name, attr) in _LAZY_IMPORTS.items():
-        if name not in g:
-            g[name] = getattr(importlib.import_module(mod_name), attr)
+    import cdtk_boot
+    cdtk_boot.load_lazy(_LAZY_IMPORTS, globals())
 
 def validate_bundle_id(bid):
     import re
@@ -369,21 +365,15 @@ def main():
 
 # --- cdtk-guard: irreversible operations must be confirmed ---
 try:
-    from cdtk_guard import enforce as _guard_enforce
+    import cdtk_boot
+    cdtk_boot.guard("cdtk-fs")
 except ImportError:
     import os as _os, sys as _sys
     _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
     from cdtk_guard import enforce as _guard_enforce
-_guard_enforce("cdtk-fs", sys.argv[1:])
+    _guard_enforce("cdtk-fs", sys.argv[1:])
 # --- end cdtk-guard ---
 
 if __name__ == "__main__":
-    try:
-        main()
-    except SystemExit:
-        raise
-    except KeyboardInterrupt:
-        sys.exit(130)
-    except Exception as e:
-        print(f"❌ {e}", file=sys.stderr)
-        sys.exit(1)
+    import cdtk_boot
+    cdtk_boot.run(main)

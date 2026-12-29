@@ -5,6 +5,9 @@
   - 没在跑 → 默认自动拉起（CDTK_DAEMON_AUTOSTART=0 关闭），失败则本地执行
   - CDTK_NO_DAEMON=1 → 完全跳过守护进程
   - `-h/--help` → 本地解析，不拉起守护进程
+
+`cdtk-daemon` CLI 也用这里的 connect/request/start：以前两边各抄了一份
+socket 连接和拉起逻辑，改一处忘另一处就会出「连不上 / 起不来」这类怪问题。
 """
 
 import json
@@ -18,7 +21,7 @@ SOCK_DIR = os.environ.get("CDTK_DAEMON_DIR", "/tmp/cdtk-daemon")
 SOCK_PATH = os.path.join(SOCK_DIR, "daemon.sock")
 
 
-def _connect(timeout=1.0):
+def connect(timeout=1.0):
     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     s.settimeout(timeout)
     try:
@@ -29,12 +32,14 @@ def _connect(timeout=1.0):
         return None
 
 
-def _ping(timeout=1.0):
-    s = _connect(timeout)
+def request(obj, timeout=2.0):
+    """发一条请求收一条 JSON 响应；连不上返回 None。"""
+    s = connect(timeout)
     if s is None:
         return None
     try:
-        s.sendall(b'{"cmd":"ping"}\n')
+        s.settimeout(timeout)
+        s.sendall(json.dumps(obj).encode() + b"\n")
         data = s.recv(4096)
         return json.loads(data.decode()) if data else None
     except Exception:
@@ -46,7 +51,11 @@ def _ping(timeout=1.0):
             pass
 
 
-def _daemon_py_path():
+def ping(timeout=1.0):
+    return request({"cmd": "ping"}, timeout)
+
+
+def daemon_py_path():
     try:
         import importlib.util
         spec = importlib.util.find_spec("cdtk_daemon")
@@ -57,8 +66,9 @@ def _daemon_py_path():
     return None
 
 
-def _start_daemon(wait=8.0):
-    py = _daemon_py_path()
+def start_daemon(wait=8.0):
+    """后台拉起守护进程并等它就绪；返回已连接的 socket 或 None。"""
+    py = daemon_py_path()
     if not py:
         return None
     try:
@@ -77,7 +87,7 @@ def _start_daemon(wait=8.0):
         return None
     deadline = time.time() + wait
     while time.time() < deadline:
-        s = _connect(timeout=0.3)
+        s = connect(timeout=0.3)
         if s is not None:
             return s
         time.sleep(0.1)
@@ -131,7 +141,7 @@ def proxy_if_running(tool):
     if tool == "cdtk-doctor":
         # 体检会自己开一条裸 RSD 会话（pair-verify + createListener），
         # 那会把守护进程持有的隧道顶掉 —— 明确提示，不要静默互踩。
-        if _ping() is not None:
+        if ping() is not None:
             sys.stderr.write(
                 "cdtk-daemon 正在运行并持有设备隧道；cdtk-doctor 会另开一条 RSD 会话把它顶掉。\n"
                 "请先 `cdtk-daemon stop` 再跑体检（或 CDTK_NO_DAEMON=1 跳过守护进程）。\n"
@@ -139,11 +149,11 @@ def proxy_if_running(tool):
             sys.exit(2)
         return
 
-    sock = _connect(timeout=0.5)
+    sock = connect(timeout=0.5)
     if sock is None:
         if os.environ.get("CDTK_DAEMON_AUTOSTART", "1") == "0":
             return
-        sock = _start_daemon()
+        sock = start_daemon()
         if sock is None:
             return
 

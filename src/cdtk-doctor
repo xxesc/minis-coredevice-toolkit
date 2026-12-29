@@ -106,11 +106,11 @@ class Doctor:
         print(f"  {PASS} {lbl_py}: {sys.executable} ({py_ver})")
 
         # 可选依赖：仅 cdtk-install 的本地重签名需要
-        zsign_path = shutil.which("zsign") or os.path.exists("/usr/local/bin/rcodesign") or shutil.which("rcodesign")
-        if not zsign_path:
-            msg = "zsign/rcodesign not found (optional; only needed for cdtk-install local signing)" if not is_zh else "未检测到 zsign 或 rcodesign（可选，仅 cdtk-install 本地重签名需要）"
+        rcodesign_path = os.path.exists("/usr/local/bin/rcodesign") or shutil.which("rcodesign")
+        if not rcodesign_path:
+            msg = "rcodesign not found (optional; only needed for cdtk-install local signing)" if not is_zh else "未检测到 rcodesign（可选，仅 cdtk-install 本地重签名需要）"
             print(f"  {WARN} {msg}")
-            self.warnings.append(("zsign not installed" if not is_zh else "未安装签名器", "apk add zsign，或安装 rcodesign 静态包（cdtk-install 会自动选择可用后端）"))
+            self.warnings.append(("rcodesign not installed" if not is_zh else "未安装 rcodesign", "安装 rcodesign 静态包：https://github.com/indygreg/apple-platform-rs/releases"))
 
     def check_python_deps(self):
         sec = "2. Checking Python Protocol Stack Modules:" if not is_zh else "2. 检查 Python 核心协议栈模块:"

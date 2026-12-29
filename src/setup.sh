@@ -42,13 +42,13 @@ if [ ! -x "$SCRIPT_DIR/cdtk-relay" ] && ! command -v cdtk-relay >/dev/null 2>&1;
     apk add nodejs
   fi
 fi
-if ! command -v zsign >/dev/null 2>&1; then
-  echo "ℹ️  未检测到 zsign（仅 cdtk-install 的本地重签名功能需要，可选）"
+if ! command -v rcodesign >/dev/null 2>&1 && [ ! -x /usr/local/bin/rcodesign ]; then
+  echo "ℹ️  未检测到 rcodesign（仅 cdtk-install 的本地重签名功能需要，可选）"
 fi
 
 # 2. Alpine 预编译二进制包：避免在设备上编译 cryptography。
 echo "📦 安装 Alpine 预编译支持库..."
-apk add py3-cryptography py3-requests py3-pillow py3-psutil py3-tqdm \
+apk add py3-cryptography py3-requests py3-psutil py3-tqdm \
   py3-wsproto py3-hyperframe py3-packaging >/dev/null 2>&1 || true
 
 # 3. Python 依赖。pip 统一走 python3 -m pip，避免 pip 指向其它解释器。
@@ -95,16 +95,15 @@ PY
 echo "📁 安装核心库到 $SP_DIR"
 cp -f "$SCRIPT_DIR/coredevice_session.py" "$SP_DIR/"
 cp -f "$SCRIPT_DIR/tls_psk_proxy.js" "$SP_DIR/"
-# 界面判定辅助模块（可选）：settle（点完判断界面有没有动）与 frames（视频流取帧）
-cp -f "$SCRIPT_DIR/cdtk_settle.py" "$SP_DIR/"
-cp -f "$SCRIPT_DIR/cdtk_frames.py" "$SP_DIR/"
+# CLI 共享启动样板（daemon 代理 / 延迟导入 / guard 闸门 / __main__ 兜底）
+cp -f "$SCRIPT_DIR/cdtk_boot.py" "$SP_DIR/"
 # 不可逆操作闸门（cdtk-install/cdtk-fs/cdtk-proc/cdtk-springboard 共用）
 cp -f "$SCRIPT_DIR/cdtk_guard.py" "$SP_DIR/"
 # 守护进程（可选）：常驻复用隧道，避免每条命令重付握手/导入成本
 cp -f "$SCRIPT_DIR/cdtk_daemon.py" "$SP_DIR/"
 cp -f "$SCRIPT_DIR/cdtk_daemon_client.py" "$SP_DIR/"
 # 预编译字节码：iSH 是 x86 模拟，解析 .py 很慢，预编译可省掉每次启动的解析时间
-python3 -m compileall -q "$SP_DIR/coredevice_session.py" >/dev/null 2>&1 || true
+python3 -m compileall -q "$SP_DIR/coredevice_session.py" "$SP_DIR/cdtk_boot.py" >/dev/null 2>&1 || true
 
 # 5b. TLS-PSK 桥：优先 Rust 版 cdtk-relay（无 Node 依赖，常驻 ~10MB vs Node ~650MB）。
 #     有预编译二进制就直接装；否则在装了 cargo 的环境里现场构建；都没有则回退 Node 脚本。

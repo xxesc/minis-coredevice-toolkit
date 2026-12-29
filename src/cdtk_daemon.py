@@ -24,8 +24,10 @@ import threading
 import time
 import traceback
 
-SOCK_DIR = os.environ.get("CDTK_DAEMON_DIR", "/tmp/cdtk-daemon")
-SOCK_PATH = os.path.join(SOCK_DIR, "daemon.sock")
+# socket 路径与客户端共用一份定义（cdtk_daemon_client），免得两边改岔。
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from cdtk_daemon_client import SOCK_DIR, SOCK_PATH  # noqa: E402
+
 PID_PATH = os.path.join(SOCK_DIR, "daemon.pid")
 LOG_PATH = os.path.join(SOCK_DIR, "daemon.log")
 IDLE_TIMEOUT = float(os.environ.get("CDTK_DAEMON_IDLE", "3600"))   # 空闲多少秒后退出（默认 1 小时）

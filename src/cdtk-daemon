@@ -8,48 +8,24 @@
   cdtk-daemon serve     前台运行（调试用）
 """
 
-import json
 import os
-import socket
-import subprocess
 import sys
 import time
 
-SOCK_DIR = os.environ.get("CDTK_DAEMON_DIR", "/tmp/cdtk-daemon")
-SOCK_PATH = os.path.join(SOCK_DIR, "daemon.sock")
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 
-
-def _connect(timeout=1.0):
-    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    s.settimeout(timeout)
-    try:
-        s.connect(SOCK_PATH)
-        return s
-    except OSError:
-        s.close()
-        return None
-
-
-def _request(obj, timeout=2.0):
-    s = _connect(timeout)
-    if s is None:
-        return None
-    try:
-        s.settimeout(timeout)
-        s.sendall(json.dumps(obj).encode() + b"\n")
-        data = s.recv(4096)
-        return json.loads(data.decode()) if data else None
-    except Exception:
-        return None
-    finally:
-        try:
-            s.close()
-        except Exception:
-            pass
+from cdtk_daemon_client import (  # noqa: E402
+    SOCK_DIR,
+    connect,
+    daemon_py_path,
+    ping,
+    request,
+    start_daemon,
+)
 
 
 def cmd_status():
-    info = _request({"cmd": "ping"})
+    info = ping()
     if not info:
         print("cdtk-daemon: 未运行")
         return 1
@@ -60,40 +36,27 @@ def cmd_status():
 
 
 def cmd_start():
-    if _request({"cmd": "ping"}) is not None:
+    if ping() is not None:
         print("cdtk-daemon: 已在运行")
         return 0
-    try:
-        import cdtk_daemon
-        py = cdtk_daemon.__file__
-    except Exception as e:
-        print("cdtk-daemon: 找不到 cdtk_daemon 模块: %s" % e, file=sys.stderr)
+    if not daemon_py_path():
+        print("cdtk-daemon: 找不到 cdtk_daemon 模块", file=sys.stderr)
         return 1
-    os.makedirs(SOCK_DIR, exist_ok=True)
-    try:
-        os.chmod(SOCK_DIR, 0o700)
-    except OSError:
-        pass
-    log = open(os.path.join(SOCK_DIR, "daemon.log"), "ab")
-    subprocess.Popen([sys.executable, py, "serve"], stdin=subprocess.DEVNULL,
-                     stdout=log, stderr=log, start_new_session=True, close_fds=True)
-    deadline = time.time() + 8
-    while time.time() < deadline:
-        if _request({"cmd": "ping"}, timeout=0.5) is not None:
-            print("cdtk-daemon: 已启动")
-            return 0
-        time.sleep(0.1)
-    print("cdtk-daemon: 启动失败，见 %s/daemon.log" % SOCK_DIR, file=sys.stderr)
-    return 1
+    sock = start_daemon()
+    if sock is None:
+        print("cdtk-daemon: 启动失败，见 %s/daemon.log" % SOCK_DIR, file=sys.stderr)
+        return 1
+    print("cdtk-daemon: 已启动")
+    return 0
 
 
 def cmd_stop():
-    if _request({"cmd": "shutdown"}) is None:
+    if request({"cmd": "shutdown"}) is None:
         print("cdtk-daemon: 未运行")
         return 0
     deadline = time.time() + 5
     while time.time() < deadline:
-        if _connect(timeout=0.2) is None:
+        if connect(timeout=0.2) is None:
             print("cdtk-daemon: 已停止")
             return 0
         time.sleep(0.1)
