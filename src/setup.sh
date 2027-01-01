@@ -34,7 +34,12 @@ echo "🚀 开始安装 CoreDevice RSD 工具链 (coredevice-toolkit / cdtk)..."
 
 # 1. 系统依赖。command -v 是 POSIX，which 在部分精简环境不存在。
 echo "📦 检查系统依赖 (Python3)..."
-command -v python3 >/dev/null 2>&1 || apk add python3 py3-pip
+if ! command -v python3 >/dev/null 2>&1; then
+  apk add python3 py3-pip
+fi
+# Alpine 的 python3 包不带 pip：python3 已存在时上面那段不会执行，pip 仍然是缺的
+# （实测 iSH 全新 rootfs：python3 3.12 在，`python3 -m pip` 报 No module named pip）
+python3 -m pip --version >/dev/null 2>&1 || apk add py3-pip
 # Node.js 只在没有 Rust 版桥 (cdtk-relay) 时作为回退才需要
 if [ ! -x "$SCRIPT_DIR/cdtk-relay" ] && ! command -v cdtk-relay >/dev/null 2>&1; then
   if ! command -v node >/dev/null 2>&1; then

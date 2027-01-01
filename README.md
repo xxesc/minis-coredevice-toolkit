@@ -15,9 +15,14 @@ cdtk-doctor
 
 ## Requirements
 
-- **Loopback**: the device's RSD listener is reached through a local IP reflection to `10.7.0.1`. Surge is the only proxy with a
-  working configuration — see [`surge/local-loopback.sgmodule`](surge/local-loopback.sgmodule). Other proxies need equivalent
-  "reflect to self" support.
+- **Loopback**: the device's RSD listener is reached through a local IP reflection to `10.7.0.1`. Surge ships a ready-made
+  configuration — see [`surge/local-loopback.sgmodule`](surge/local-loopback.sgmodule). Other proxies need equivalent
+  "reflect to self" support. The reflection comes from whichever VPN tunnel is active, not from Surge specifically: on
+  iPhone 14 / iOS 27.2.1 with only Surge's app process alive and Shadowrocket's PacketTunnel running, `10.7.0.1:49152`
+  still answers `RPPairing`. iOS allows one tunnel at a time, so the `PacketTunnel` process in `cdtk-ctrl procs` tells you
+  who is providing it.
+- **Minis host**: when running inside Minis' iSH, turn on Phone Network (Settings → Computers → that computer → Phone
+  Network). Without it `10.7.0.1` is Connection refused and `cdtk-doctor` step 4 burns its 60 s port scan before failing.
 - **Developer Mode** enabled on the iPhone, screen unlocked and awake.
 - **Pairing record** in `/root/.cdtk/pairing/` (mode 0600).
 - **Signing** (only for `cdtk-install`): [`rcodesign`](https://github.com/indygreg/apple-platform-rs/releases). It is the only

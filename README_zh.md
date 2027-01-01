@@ -15,8 +15,13 @@ cdtk-doctor
 
 ## 前置条件
 
-- **本地回环**：设备的 RSD 监听端口要通过「反射到本机」的方式访问 `10.7.0.1`。Surge 是目前唯一有可用配置的代理，示例见
-  [`surge/local-loopback.sgmodule`](surge/local-loopback.sgmodule)；其他代理需要等价的「本地反射」能力。
+- **本地回环**：设备的 RSD 监听端口要通过「反射到本机」的方式访问 `10.7.0.1`。Surge 有现成配置，示例见
+  [`surge/local-loopback.sgmodule`](surge/local-loopback.sgmodule)；其他代理需要等价的「本地反射」能力。反射由当前活动的那条
+  VPN 隧道提供，不限于 Surge —— 实测（iPhone 14 / iOS 27.2.1）机器上 Surge 只挂着 App 进程、Shadowrocket 的 PacketTunnel
+  在跑时，`10.7.0.1:49152` 照样回 `RPPairing`。iOS 同一时刻只允许一条隧道，所以看 `cdtk-ctrl procs` 里哪个
+  `PacketTunnel` 在跑就知道是谁在提供反射。
+- **Minis 宿主**：在 Minis 的 iSH 里跑，要在「设置 → 电脑 → 对应电脑 → Phone Network」打开手机网络，否则 `10.7.0.1`
+  直接 Connection refused，`cdtk-doctor` 第 4 步会空扫 60 秒端口才报错。
 - iPhone 开启【开发者模式】，屏幕保持解锁常亮。
 - 配对记录放在 `/root/.cdtk/pairing/`（权限 0600）。
 - **签名器**（仅 `cdtk-install` 需要）：[`rcodesign`](https://github.com/indygreg/apple-platform-rs/releases)。现在只有它一个
